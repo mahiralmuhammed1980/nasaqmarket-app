@@ -17,6 +17,7 @@ String cashKindLabel(String k) => switch (k) {
       'owner_out' => 'سحب للمالك',
       'adjustment' => 'تسوية',
       'void' => 'إلغاء فاتورة',
+      'sale_return' => 'مرتجع مبيعات',
       _ => k,
     };
 

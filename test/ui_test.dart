@@ -428,4 +428,87 @@ void main() {
     expect(t.takeException(), isNull);
     await finish(t, c);
   });
+
+  Future<void> openReturn(WidgetTester t) async {
+    await tab(t, 'المبيعات');
+    await t.tap(find.text('زبون نقدي').first);
+    await settle(t);
+    await t.tap(find.byIcon(Icons.more_vert));
+    await settle(t);
+    await t.tap(find.text('إرجاع / استبدال'));
+    await settle(t);
+  }
+
+  testWidgets('إرجاع جزئي نقداً من الفاتورة: المخزون يعود والصندوق ينقص وتظهر في المرتجعات', (t) async {
+    final db = AppDatabase.memory();
+    late int p;
+    await t.runAsync(() async {
+      final repo = Repository(db);
+      p = await repo.saveProduct(ProductsCompanion.insert(name: 'قميص', salePrice: const Value(100000), costPrice: const Value(50000)));
+      await repo.saveBatch(BatchesCompanion.insert(productId: p, quantity: const Value(10), cost: const Value(50000)));
+      await repo.createInvoice(lines: [InvoiceLine(p, 3, 100000)]);
+    });
+    final c = await bootWith(t, db);
+    await openReturn(t);
+    expect(find.textContaining('المتاح للإرجاع 3'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.add_circle_outline).first);
+    await t.pump();
+    await t.tap(find.byIcon(Icons.add_circle_outline).first);
+    await t.pump();
+    expect(find.text('يُرَدّ للزبون نقداً'), findsOneWidget);
+    expect(find.textContaining('200,000'), findsWidgets);
+    await t.tap(find.text('تأكيد الإرجاع'));
+    await settle(t);
+    await t.tap(find.text('تأكيد'));
+    await settle(t, rounds: 5);
+    final rets = await t.runAsync(() => c.db.select(c.db.salesReturns).get());
+    expect((rets!.single.total, rets.single.cashRefund), (200000, 200000));
+    expect(await t.runAsync(() => c.repo.stockOf(p)), 9); // 10 − 3 + 2
+    expect((await t.runAsync(() => c.repo.cashSummary()))!.cashBalance, 100000); // 300000 − 200000
+    // تظهر في تبويب المرتجعات (بعد الرجوع من تفاصيل الفاتورة)
+    await t.tap(find.byType(BackButton).first);
+    await settle(t);
+    await t.tap(find.text('المرتجعات'));
+    await settle(t);
+    expect(find.textContaining('RET-000001 • فاتورة'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await finish(t, c);
+  });
+
+  testWidgets('استبدال مقاس بمقاس بالسعر نفسه من الواجهة: لا حركة نقد والمخزون يتبدّل', (t) async {
+    final db = AppDatabase.memory();
+    late int m, l;
+    await t.runAsync(() async {
+      final repo = Repository(db);
+      m = await repo.saveProduct(ProductsCompanion.insert(name: 'قميص', size: const Value('M'), salePrice: const Value(100000), costPrice: const Value(50000)));
+      l = await repo.saveProduct(ProductsCompanion.insert(name: 'قميص', size: const Value('L'), salePrice: const Value(100000), costPrice: const Value(50000)));
+      for (final id in [m, l]) {
+        await repo.saveBatch(BatchesCompanion.insert(productId: id, quantity: const Value(5), cost: const Value(50000)));
+      }
+      await repo.createInvoice(lines: [InvoiceLine(m, 1, 100000)]);
+    });
+    final c = await bootWith(t, db);
+    final cashBefore = (await t.runAsync(() => c.repo.cashSummary()))!.cashBalance;
+    await openReturn(t);
+    await t.tap(find.byIcon(Icons.add_circle_outline).first);
+    await t.pump();
+    await t.tap(find.text('إضافة صنف بديل'));
+    await settle(t);
+    await t.tap(find.text('قميص - L').last);
+    await settle(t);
+    expect(find.text('لا فرق'), findsOneWidget);
+    expect(find.text('تأكيد الاستبدال'), findsOneWidget);
+    await t.tap(find.text('تأكيد الاستبدال'));
+    await settle(t);
+    await t.tap(find.text('تأكيد'));
+    await settle(t, rounds: 5);
+    final rets = await t.runAsync(() => c.db.select(c.db.salesReturns).get());
+    expect(rets!.single.exchangeInvoiceId, isNotNull);
+    expect(rets.single.cashRefund, 0);
+    expect(await t.runAsync(() => c.repo.stockOf(m)), 5); // رجع
+    expect(await t.runAsync(() => c.repo.stockOf(l)), 4); // خرج
+    expect((await t.runAsync(() => c.repo.cashSummary()))!.cashBalance, cashBefore);
+    expect(t.takeException(), isNull);
+    await finish(t, c);
+  });
 }

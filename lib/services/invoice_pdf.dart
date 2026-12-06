@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../core/format.dart';
 import '../data/database.dart';
+import '../data/repository.dart';
 import 'store_info.dart';
 
 String paymentMethodLabel(String m) => switch (m) {
@@ -122,7 +123,9 @@ Future<Uint8List> buildInvoicePdf(
             _kv('الإجمالي', money(inv.total), bold: true),
             _kv('طريقة الدفع', paymentMethodLabel(inv.paymentMethod)),
             _kv('حالة الدفع', paymentStatusLabel(inv.paymentStatus)),
-            if (inv.paymentStatus != 'paid') _kv('المتبقي', money(inv.total - inv.paidAmount)),
+            if (inv.returnedAmount > 0) _kv('المرتجع', money(inv.returnedAmount)),
+            if (inv.returnedAmount > 0) _kv('الصافي', money(inv.netTotal), bold: true),
+            if (inv.paymentStatus != 'paid') _kv('المتبقي', money(inv.remaining)),
           ]),
         ),
       ),

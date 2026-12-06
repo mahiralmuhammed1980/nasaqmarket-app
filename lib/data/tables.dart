@@ -88,6 +88,9 @@ class Invoices extends Table {
   // paid | partial | unpaid
   TextColumn get paymentStatus => text().withDefault(const Constant('paid'))();
   IntColumn get paidAmount => integer().withDefault(const Constant(0))();
+  /// قيمة ما أُرجع من الفاتورة (مرتجعات/استبدال)، وما رُدَّ فعلاً للزبون (نقداً أو رصيداً للاستبدال).
+  IntColumn get returnedAmount => integer().withDefault(const Constant(0))();
+  IntColumn get refundedAmount => integer().withDefault(const Constant(0))();
   TextColumn get notes => text().withDefault(const Constant(''))();
 }
 
@@ -168,4 +171,32 @@ class DiscountCampaigns extends Table {
   DateTimeColumn get endsAt => dateTime().nullable()();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+// ───────── المرتجعات والاستبدال ─────────
+
+/// عملية إرجاع (أو استبدال إن وُجد exchangeInvoiceId). total = قيمة المرتجع،
+/// cashRefund = ما خرج نقداً من الصندوق فعلاً.
+class SalesReturns extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get number => text().unique()();
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get invoiceId => integer().references(Invoices, #id)();
+  IntColumn get total => integer().withDefault(const Constant(0))();
+  IntColumn get cashRefund => integer().withDefault(const Constant(0))();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  IntColumn get exchangeInvoiceId => integer().nullable()();
+}
+
+/// بند مرتجع: لقطة من الصنف والسعر وقت البيع. value = القيمة المرتجعة للسطر بعد حصته من خصم الفاتورة.
+class SalesReturnItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get returnId => integer().references(SalesReturns, #id)();
+  IntColumn get invoiceItemId => integer().references(InvoiceItems, #id)();
+  IntColumn get productId => integer().nullable()();
+  TextColumn get productName => text()();
+  RealColumn get quantity => real()();
+  IntColumn get unitPrice => integer()();
+  IntColumn get unitCost => integer().withDefault(const Constant(0))();
+  IntColumn get value => integer()();
 }

@@ -24,6 +24,70 @@ extension ProductLabel on Product {
       [name, if (size.isNotEmpty) size, if (color.isNotEmpty) color].join(' - ');
 }
 
+/// أرقام الفاتورة الصافية بعد المرتجعات.
+extension InvoiceNet on Invoice {
+  /// قيمة ما بقي مع الزبون بعد المرتجعات.
+  int get netTotal => total - returnedAmount;
+
+  /// المبلغ المتبقي على الزبون = الصافي − ما قبضناه فعلاً (بعد ما رددناه له).
+  int get remaining {
+    final r = netTotal - (paidAmount - refundedAmount);
+    return r < 0 ? 0 : r;
+  }
+}
+
+/// خطة إرجاع سطر واحد: الكمية والقيمة (بعد حصته من خصم الفاتورة).
+class ReturnLinePlan {
+  final InvoiceItem item;
+  final double qty;
+  final int value;
+  const ReturnLinePlan(this.item, this.qty, this.value);
+}
+
+/// نتيجة حساب الإرجاع قبل التنفيذ (تستعمله الواجهة للمعاينة والمستودع للتنفيذ).
+class ReturnPlan {
+  final List<ReturnLinePlan> lines;
+
+  /// قيمة المرتجع، وما كان متبقياً على الزبون قبله، وما يستحق الزبون ردّه فعلاً (بعد خصم الدين).
+  final int value, remainingBefore, owed;
+  const ReturnPlan(this.lines, this.value, this.remainingBefore, this.owed);
+  bool get isEmpty => lines.isEmpty;
+}
+
+/// يحسب الإرجاع: القيمة = ما دفعه الزبون فعلاً عن الصنف (سعره بعد تخفيض الصنف × حصته من خصم الفاتورة).
+/// الإرجاع الكامل يعيد إجمالي الفاتورة بالضبط. المرتجع يُخصم أولاً من دين الزبون، والباقي يُرَدّ له.
+/// [returnedPrev]: ما أُرجع سابقاً لكل بند. يرمي [StateError] إن زادت الكمية عن المتاح للإرجاع.
+ReturnPlan planReturn(Invoice inv, List<InvoiceItem> items, Map<int, double> returnedPrev, Map<int, double> qtys) {
+  final factor = inv.subtotal > 0 ? inv.total / inv.subtotal : 1.0;
+  final lines = <ReturnLinePlan>[];
+  for (final it in items) {
+    final q = q3(qtys[it.id] ?? 0);
+    if (q <= 0) continue;
+    final avail = q3(it.quantity - (returnedPrev[it.id] ?? 0));
+    if (q > avail) {
+      throw StateError('الكمية المرتجعة من "${it.productName}" أكبر من المتاح للإرجاع (${qtyFmt(avail)})');
+    }
+    lines.add(ReturnLinePlan(it, q, (it.lineTotal * (q / it.quantity) * factor).round()));
+  }
+  var value = lines.fold<int>(0, (a, l) => a + l.value);
+  // إرجاع كل ما تبقّى من الفاتورة: نضبط الجزء الأخير ليساوي الإجمالي بلا فروق تقريب.
+  final finishesAll = lines.isNotEmpty &&
+      items.every((it) {
+        final q = lines.where((l) => l.item.id == it.id).fold<double>(0, (a, l) => a + l.qty);
+        return q3((returnedPrev[it.id] ?? 0) + q) >= it.quantity;
+      });
+  if (finishesAll) {
+    final target = inv.total - inv.returnedAmount;
+    final diff = target - value;
+    final last = lines.last;
+    lines[lines.length - 1] = ReturnLinePlan(last.item, last.qty, last.value + diff);
+    value = target;
+  }
+  final remainingBefore = inv.remaining;
+  final owed = value > remainingBefore ? value - remainingBefore : 0;
+  return ReturnPlan(lines, value, remainingBefore, owed);
+}
+
 class InvoiceLine {
   final int productId;
   final double quantity;
@@ -303,6 +367,7 @@ class Repository {
     String paymentMethod = 'cash',
     int? paidAmount,
     String notes = '',
+    int creditApplied = 0,
     DateTime? now,
   }) {
     _w();
@@ -369,7 +434,10 @@ class Repository {
         throw ArgumentError('خصم غير صالح');
       }
       final total = subtotal - discount;
-      final paid = paidAmount ?? total;
+      // رصيد المرتجع (الاستبدال) يُحسب مدفوعاً دون أن يدخل الصندوق نقداً.
+      final credit = creditApplied < total ? creditApplied : total;
+      var paid = paidAmount ?? total;
+      if (paid < credit) paid = credit;
       final status = paid >= total ? 'paid' : (paid <= 0 ? 'unpaid' : 'partial');
       await (db.update(db.invoices)..where((t) => t.id.equals(invId))).write(
           InvoicesCompanion(
@@ -378,7 +446,7 @@ class Repository {
               total: Value(total),
               paidAmount: Value(paid > total ? total : paid),
               paymentStatus: Value(status)));
-      final received = paid > total ? total : paid;
+      final received = (paid > total ? total : paid) - credit;
       if (received > 0) {
         await _cash(
             kind: 'sale',
@@ -396,6 +464,10 @@ class Repository {
 
   /// حذف فاتورة مع إرجاع الكميات إلى الدفعات التي خُصمت منها.
   Future<void> voidInvoice(int invoiceId) => db.transaction(() async {
+        final hasReturns = await (db.select(db.salesReturns)..where((t) => t.invoiceId.equals(invoiceId))).get();
+        if (hasReturns.isNotEmpty) {
+          throw StateError('لا يمكن حذف فاتورة لها مرتجعات أو استبدال');
+        }
         final inv = await (db.select(db.invoices)..where((t) => t.id.equals(invoiceId))).getSingleOrNull();
         // عكس الحركات المالية المرتبطة (تبقى الحركة الأصلية في السجل).
         final entries = await (db.select(db.cashEntries)
@@ -436,9 +508,9 @@ class Repository {
   /// تسجيل سداد المتبقي من فاتورة؛ يدخل الصندوق بوسيلة الدفع المختارة.
   Future<void> settleInvoice(int invoiceId, {String method = 'cash'}) => db.transaction(() async {
         final inv = await (db.select(db.invoices)..where((t) => t.id.equals(invoiceId))).getSingle();
-        final remaining = inv.total - inv.paidAmount;
+        final remaining = inv.remaining;
         await (db.update(db.invoices)..where((t) => t.id.equals(invoiceId))).write(
-            InvoicesCompanion(paidAmount: Value(inv.total), paymentStatus: const Value('paid')));
+            InvoicesCompanion(paidAmount: Value(inv.paidAmount + remaining), paymentStatus: const Value('paid')));
         if (remaining > 0) {
           await _cash(
               kind: 'sale_settlement',
@@ -463,28 +535,167 @@ class Repository {
   Future<List<InvoiceItem>> invoiceItems(int invoiceId) =>
       (db.select(db.invoiceItems)..where((t) => t.invoiceId.equals(invoiceId))).get();
 
+  /// صافي المبيعات منذ [from]: الفواتير − قيمة المرتجعات في الفترة.
   Future<int> salesTotalSince(DateTime from) async {
     final r = await (db.select(db.invoices)..where((t) => t.createdAt.isBiggerOrEqualValue(from))).get();
-    return r.fold<int>(0, (a, b) => a + b.total);
+    final rets = await (db.select(db.salesReturns)..where((t) => t.createdAt.isBiggerOrEqualValue(from))).get();
+    return r.fold<int>(0, (a, b) => a + b.total) - rets.fold<int>(0, (a, b) => a + b.total);
   }
 
   /// ربح الفترة = إجمالي الفواتير (بعد الخصم) − تكلفة الأصناف المباعة وقت البيع.
   Future<int> profitSince(DateTime from) async {
     final invs = await (db.select(db.invoices)..where((t) => t.createdAt.isBiggerOrEqualValue(from))).get();
-    if (invs.isEmpty) return 0;
+    final rets = await (db.select(db.salesReturns)..where((t) => t.createdAt.isBiggerOrEqualValue(from))).get();
+    if (invs.isEmpty && rets.isEmpty) return 0;
     final ids = invs.map((i) => i.id).toSet();
     final items = await db.select(db.invoiceItems).get();
     var cost = 0;
     for (final it in items) {
       if (ids.contains(it.invoiceId)) cost += (it.quantity * it.unitCost).round();
     }
-    return invs.fold<int>(0, (a, b) => a + b.total) - cost;
+    // المرتجعات تنقص المبيعات وتُرجع تكلفة ما عاد للمخزون.
+    final retIds = rets.map((r) => r.id).toSet();
+    var costBack = 0;
+    for (final ri in await db.select(db.salesReturnItems).get()) {
+      if (retIds.contains(ri.returnId)) costBack += (ri.quantity * ri.unitCost).round();
+    }
+    return invs.fold<int>(0, (a, b) => a + b.total) - rets.fold<int>(0, (a, b) => a + b.total) - (cost - costBack);
   }
 
   /// ديون الزبائن: مجموع المتبقي على الفواتير غير المسددة.
   Future<int> customerReceivables() async {
     final r = await (db.select(db.invoices)..where((t) => t.paymentStatus.equals('paid').not())).get();
-    return r.fold<int>(0, (a, b) => a + (b.total - b.paidAmount));
+    return r.fold<int>(0, (a, b) => a + b.remaining);
+  }
+
+  // ───────── المرتجعات والاستبدال ─────────
+
+  Stream<List<SalesReturn>> watchReturns() => (db.select(db.salesReturns)
+        ..orderBy([(t) => OrderingTerm.desc(t.createdAt), (t) => OrderingTerm.desc(t.id)]))
+      .watch();
+
+  Future<List<SalesReturnItem>> returnItems(int returnId) =>
+      (db.select(db.salesReturnItems)..where((t) => t.returnId.equals(returnId))).get();
+
+  /// ما أُرجع سابقاً من كل بند في الفاتورة.
+  Future<Map<int, double>> returnedQuantities(int invoiceId) async {
+    final rets = await (db.select(db.salesReturns)..where((t) => t.invoiceId.equals(invoiceId))).get();
+    final out = <int, double>{};
+    for (final r in rets) {
+      for (final i in await returnItems(r.id)) {
+        out[i.invoiceItemId] = q3((out[i.invoiceItemId] ?? 0) + i.quantity);
+      }
+    }
+    return out;
+  }
+
+  /// معاينة الإرجاع (بلا تنفيذ) لعرض القيمة والمستحق للزبون في الواجهة.
+  Future<ReturnPlan> previewReturn(int invoiceId, Map<int, double> quantities) async {
+    final inv = await (db.select(db.invoices)..where((t) => t.id.equals(invoiceId))).getSingle();
+    return planReturn(inv, await invoiceItems(invoiceId), await returnedQuantities(invoiceId), quantities);
+  }
+
+  /// إرجاع أصناف من فاتورة، ويمكن أن يقترن ببيع أصناف جديدة (استبدال) في عملية واحدة.
+  /// - يعود الصنف إلى المخزون كدفعة جديدة بتكلفته الأصلية.
+  /// - المرتجع يُخصم أولاً من دين الزبون، والباقي رصيد: في الاستبدال يُطبَّق على الفاتورة الجديدة،
+  ///   وما زاد يخرج نقداً من الصندوق؛ وبلا استبدال يخرج كله نقداً.
+  /// - إن كانت الفاتورة الجديدة أكبر دفع الزبون الفرق بوسيلة [exchangePaid]/[exchangeMethod].
+  Future<SalesReturn> createReturn({
+    required int invoiceId,
+    required Map<int, double> quantities,
+    String note = '',
+    List<InvoiceLine> exchangeLines = const [],
+    int exchangeDiscount = 0,
+    String exchangeMethod = 'cash',
+    int? exchangePaid,
+    DateTime? now,
+  }) {
+    _w();
+    final when = now ?? DateTime.now();
+    return db.transaction(() async {
+      final inv = await (db.select(db.invoices)..where((t) => t.id.equals(invoiceId))).getSingleOrNull();
+      if (inv == null) throw StateError('الفاتورة غير موجودة');
+      final plan = planReturn(inv, await invoiceItems(invoiceId), await returnedQuantities(invoiceId), quantities);
+      if (plan.isEmpty) throw ArgumentError('لم تُحدَّد أصناف للإرجاع');
+      final number = await db.nextReturnNumber();
+      final retId = await db.into(db.salesReturns).insert(SalesReturnsCompanion.insert(
+            number: number,
+            createdAt: when,
+            invoiceId: invoiceId,
+            note: Value(note.trim()),
+          ));
+      for (final l in plan.lines) {
+        final it = l.item;
+        await db.into(db.salesReturnItems).insert(SalesReturnItemsCompanion.insert(
+              returnId: retId,
+              invoiceItemId: it.id,
+              productId: Value(it.productId),
+              productName: it.productName,
+              quantity: l.qty,
+              unitPrice: it.unitPrice,
+              unitCost: Value(it.unitCost),
+              value: l.value,
+            ));
+        if (it.productId != null) {
+          // يعود المخزون كدفعة جديدة بتكلفتها الأصلية (وبنفس رقم الدفعة والصلاحية إن وُجدا).
+          final alloc = await (db.select(db.invoiceItemBatches)..where((t) => t.invoiceItemId.equals(it.id))).get();
+          StockBatch? src;
+          if (alloc.isNotEmpty) {
+            src = await (db.select(db.batches)..where((t) => t.id.equals(alloc.first.batchId))).getSingleOrNull();
+          }
+          await db.into(db.batches).insert(BatchesCompanion.insert(
+                productId: it.productId!,
+                batchNo: Value(src?.batchNo ?? ''),
+                quantity: Value(l.qty),
+                expiry: Value(src?.expiry),
+                cost: Value(it.unitCost),
+                notes: Value('مرتجع $number (فاتورة ${inv.number})'),
+              ));
+        }
+      }
+      // الرصيد المستحق للزبون يُطبَّق على فاتورة الاستبدال، وما زاد يُرَدّ نقداً.
+      var cashRefund = plan.owed;
+      int? exchangeId;
+      if (exchangeLines.isNotEmpty) {
+        final ex = await createInvoice(
+          customerName: inv.customerName,
+          customerPhone: inv.customerPhone,
+          lines: exchangeLines,
+          discount: exchangeDiscount,
+          paymentMethod: exchangeMethod,
+          paidAmount: exchangePaid,
+          notes: 'استبدال $number (فاتورة ${inv.number})',
+          creditApplied: plan.owed,
+          now: when,
+        );
+        exchangeId = ex.id;
+        final used = plan.owed < ex.total ? plan.owed : ex.total;
+        cashRefund = plan.owed - used;
+      }
+      if (cashRefund > 0) {
+        await _cash(
+            kind: 'sale_return',
+            amount: -cashRefund,
+            method: 'cash',
+            category: 'مرتجعات',
+            note: 'مرتجع $number • فاتورة ${inv.number}',
+            at: when,
+            refType: 'return',
+            refId: retId);
+      }
+      // تحديث الفاتورة الأصلية: القيمة المُرجَعة، وما رُدّ للزبون (نقداً أو رصيداً)، والحالة.
+      final returned = inv.returnedAmount + plan.value;
+      final refunded = inv.refundedAmount + plan.owed;
+      final updated = inv.copyWith(returnedAmount: returned, refundedAmount: refunded);
+      final rem = updated.remaining;
+      final netReceived = inv.paidAmount - refunded;
+      final status = rem == 0 ? 'paid' : (netReceived <= 0 ? 'unpaid' : 'partial');
+      await (db.update(db.invoices)..where((t) => t.id.equals(invoiceId))).write(InvoicesCompanion(
+          returnedAmount: Value(returned), refundedAmount: Value(refunded), paymentStatus: Value(status)));
+      await (db.update(db.salesReturns)..where((t) => t.id.equals(retId))).write(SalesReturnsCompanion(
+          total: Value(plan.value), cashRefund: Value(cashRefund), exchangeInvoiceId: Value(exchangeId)));
+      return (db.select(db.salesReturns)..where((t) => t.id.equals(retId))).getSingle();
+    });
   }
 
   // ───────── حملات التخفيض ─────────

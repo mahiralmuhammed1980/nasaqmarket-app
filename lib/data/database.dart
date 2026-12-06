@@ -10,7 +10,7 @@ import 'tables.dart';
 part 'database.g.dart';
 
 /// رقم مخطط قاعدة البيانات. ارفعه عند كل تعديل في الجداول وأضف خطوة في [onUpgrade].
-const int kSchemaVersion = 3;
+const int kSchemaVersion = 4;
 
 @DriftDatabase(tables: [
   Suppliers,
@@ -25,6 +25,8 @@ const int kSchemaVersion = 3;
   CashEntries,
   CashClosings,
   DiscountCampaigns,
+  SalesReturns,
+  SalesReturnItems,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -58,6 +60,13 @@ class AppDatabase extends _$AppDatabase {
               await m.createTable(schema.discountCampaigns);
               await m.addColumn(schema.invoiceItems, schema.invoiceItems.listPrice);
               await m.addColumn(schema.invoiceItems, schema.invoiceItems.discountLabel);
+            },
+            // v4: المرتجعات والاستبدال
+            from3To4: (m, schema) async {
+              await m.createTable(schema.salesReturns);
+              await m.createTable(schema.salesReturnItems);
+              await m.addColumn(schema.invoices, schema.invoices.returnedAmount);
+              await m.addColumn(schema.invoices, schema.invoices.refundedAmount);
             },
           )(m, from, to);
           await _createIndexes();
@@ -94,6 +103,13 @@ class AppDatabase extends _$AppDatabase {
   Future<void> setSetting(String key, String value) =>
       into(appSettings).insertOnConflictUpdate(
           AppSettingsCompanion.insert(key: key, value: value));
+
+  /// رقم المرتجع التالي (داخل المعاملة الحالية).
+  Future<String> nextReturnNumber() async {
+    final cur = int.tryParse(await getSetting('return_counter') ?? '0') ?? 0;
+    await setSetting('return_counter', '${cur + 1}');
+    return 'RET-${(cur + 1).toString().padLeft(6, '0')}';
+  }
 
   /// ينشئ رقم الفاتورة التالي داخل المعاملة الحالية.
   Future<String> nextInvoiceNumber() async {
