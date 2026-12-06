@@ -56,7 +56,7 @@ Future<Uint8List> buildInvoicePdf(
               child: pw.Image(logo, fit: pw.BoxFit.contain)),
         pw.Expanded(
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(ph.name.isEmpty ? 'نسق ماركت' : ph.name,
+            pw.Text(ph.name.isEmpty ? 'نسق مودا' : ph.name,
                 style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
             if (ph.address.isNotEmpty) pw.Text(ph.address, style: const pw.TextStyle(fontSize: 10)),
             if (ph.phone.isNotEmpty)

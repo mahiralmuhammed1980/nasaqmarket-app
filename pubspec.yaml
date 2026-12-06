@@ -1,5 +1,5 @@
 name: nasaq_market
-description: "نسق ماركت: محاسبة ومخزون للمحلات التجارية (أندرويد، بيانات محلية + Google Drive)."
+description: "نسق مودا: محاسبة ومخزون لمحلات الملابس والأحذية (أندرويد، بيانات محلية + Google Drive)."
 publish_to: 'none'
 version: 1.0.0+3
 

@@ -46,11 +46,11 @@ class _SignInScreenState extends State<SignInScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.storefront, size: 84, color: cs.primary),
+                Icon(Icons.checkroom, size: 84, color: cs.primary),
                 const SizedBox(height: 12),
-                Text('نسق ماركت', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                Text('نسق مودا', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                const Text('محاسبة ومخزون لمحلك: بقالية، ملابس، أحذية، كهربائيات وغيرها', textAlign: TextAlign.center),
+                const Text('محاسبة ومخزون لمحلات الأزياء: ملابس وأحذية', textAlign: TextAlign.center),
                 const SizedBox(height: 32),
                 const Text(
                   'سجّل الدخول بحساب Google. تُحفظ بياناتك على هاتفك، وتُنسخ تلقائياً إلى Google Drive الخاص بك '

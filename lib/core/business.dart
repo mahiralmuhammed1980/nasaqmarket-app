@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../data/database.dart';
 import 'format.dart';
 
-/// نوع النشاط: يحدد الميزات الافتراضية (متغيّرات، كميات عشرية، صلاحية) والوحدات المقترحة.
+/// نوع المحل. «نسق مودا» للأزياء فقط: ملابس، أحذية، أو الاثنان معاً.
+/// القيم الأخرى (سوبر ماركت...) محفوظة في الكود للتوافق ولإمكان إصدار تطبيق شقيق، ولا تظهر في الواجهة.
 enum BusinessType {
-  supermarket('سوبر ماركت / بقالية', Icons.local_grocery_store_outlined),
+  fashion('ملابس وأحذية', Icons.checkroom_outlined),
   clothes('ملابس', Icons.checkroom_outlined),
   shoes('أحذية', Icons.directions_walk_outlined),
+  supermarket('سوبر ماركت / بقالية', Icons.local_grocery_store_outlined),
   electronics('كهربائيات وإلكترونيات', Icons.electrical_services_outlined),
   general('محل عام / أخرى', Icons.storefront_outlined);
 
@@ -15,36 +17,49 @@ enum BusinessType {
   final IconData icon;
   const BusinessType(this.label, this.icon);
 
-  /// المقاس/اللون للألبسة والأحذية.
-  bool get variants => this == clothes || this == shoes;
+  /// الأنواع التي يختار منها المستخدم في الإعداد الأول.
+  static const selectable = [fashion, clothes, shoes];
 
-  /// البيع بالوزن والكميات العشرية للسوبر ماركت.
+  /// أي نوع من الأزياء.
+  bool get isFashion => this == fashion || this == clothes || this == shoes;
+
+  /// المقاس/اللون لكل الأزياء.
+  bool get variants => isFashion;
+
+  /// البيع بالوزن والكميات العشرية للسوبر ماركت فقط.
   bool get decimal => this == supermarket;
 
-  /// تتبع الصلاحية افتراضياً للمواد الغذائية.
+  /// تتبع الصلاحية افتراضياً للمواد الغذائية فقط.
   bool get expiry => this == supermarket;
 
   List<String> get units => switch (this) {
         supermarket => ['قطعة', 'كغ', 'غ', 'لتر', 'علبة', 'كرتونة', 'حبة'],
         shoes => ['زوج', 'قطعة'],
+        fashion => ['قطعة', 'زوج'],
         _ => ['قطعة', 'علبة', 'كرتونة', 'متر'],
       };
 
   String get defaultUnit => units.first;
 
-  /// مقاسات جاهزة للاختيار السريع.
-  List<String> get sizePresets => switch (this) {
-        clothes => ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'],
-        shoes => ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'],
+  static const clothesSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+  static const shoeSizes = ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'];
+
+  /// مجموعات المقاسات الجاهزة للاختيار السريع: (العنوان، المقاسات).
+  List<(String, List<String>)> get sizeGroups => switch (this) {
+        fashion => [('مقاسات الملابس', clothesSizes), ('مقاسات الأحذية', shoeSizes)],
+        clothes => [('مقاسات الملابس', clothesSizes)],
+        shoes => [('مقاسات الأحذية', shoeSizes)],
         _ => const [],
       };
 
-  List<String> get colorPresets => switch (this) {
-        clothes || shoes => ['أسود', 'أبيض', 'أزرق', 'أحمر', 'رمادي', 'بيج', 'بني', 'أخضر'],
-        _ => const [],
-      };
+  List<String> get sizePresets => [for (final g in sizeGroups) ...g.$2];
+
+  List<String> get colorPresets => isFashion
+      ? ['أسود', 'أبيض', 'أزرق', 'كحلي', 'أحمر', 'عنابي', 'رمادي', 'بيج', 'بني', 'أخضر', 'وردي', 'أصفر']
+      : const [];
 
   List<String> get categoryHints => switch (this) {
+        fashion => ['رجالي', 'نسائي', 'أطفال', 'رياضي', 'أحذية', 'إكسسوارات'],
         supermarket => ['مواد غذائية', 'مشروبات', 'ألبان وأجبان', 'خضار وفواكه', 'منظفات', 'حلويات ومعجنات', 'معلبات'],
         clothes => ['رجالي', 'نسائي', 'أطفال', 'ملابس داخلية', 'إكسسوارات'],
         shoes => ['رجالي', 'نسائي', 'أطفال', 'رياضي'],
@@ -106,14 +121,15 @@ class StoreConfig {
   static const _kType = 'business_type';
 
   static Future<StoreConfig?> load(AppDatabase db) async {
-    final t = BusinessType.parse(await db.getSetting(_kType));
-    if (t == null) return null;
-    bool flag(String? v, bool d) => v == null ? d : v == '1';
+    final saved = BusinessType.parse(await db.getSetting(_kType));
+    if (saved == null) return null;
+    // التطبيق للأزياء فقط: أي نوع قديم (سوبر ماركت...) يُعامل كـ «ملابس وأحذية».
+    final t = saved.isFashion ? saved : BusinessType.fashion;
     return StoreConfig(
       type: t,
-      variants: flag(await db.getSetting('feat_variants'), t.variants),
-      decimal: flag(await db.getSetting('feat_decimal'), t.decimal),
-      expiry: flag(await db.getSetting('feat_expiry'), t.expiry),
+      variants: true,
+      decimal: false,
+      expiry: false,
       currency: await db.getSetting('currency') ?? 'ل.س',
     );
   }

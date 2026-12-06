@@ -311,7 +311,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('المقاسات والألوان', style: Theme.of(context).textTheme.titleSmall),
                     const Text('اختر ما يتوفر لتُنشأ كل التوليفات كأصناف مستقلة (لكل منها مخزونه وباركوده).'),
-                    if (cfg.type.sizePresets.isNotEmpty) _chips('المقاسات', cfg.type.sizePresets, _sizes),
+                    for (final g in cfg.type.sizeGroups) _chips(g.$1, g.$2, _sizes),
                     formField('مقاسات أخرى (افصل بفاصلة)', extraSizes, onChanged: (_) => setState(() {})),
                     if (cfg.type.colorPresets.isNotEmpty) _chips('الألوان', cfg.type.colorPresets, _colors),
                     formField('ألوان أخرى (افصل بفاصلة)', extraColors, onChanged: (_) => setState(() {})),

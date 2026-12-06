@@ -396,7 +396,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
       body: Centered(
         maxWidth: 700,
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Text(context.app.store.name.isEmpty ? 'نسق ماركت' : context.app.store.name, style: Theme.of(context).textTheme.titleLarge),
+          Text(context.app.store.name.isEmpty ? 'نسق مودا' : context.app.store.name, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Text('الزبون: ${i.customerName.isEmpty ? 'زبون نقدي' : i.customerName}${i.customerPhone.isEmpty ? '' : ' • ${i.customerPhone}'}'),
           Text('التاريخ: ${dateTimeFmt(i.createdAt)}'),

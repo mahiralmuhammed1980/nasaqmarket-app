@@ -43,6 +43,25 @@ void main() {
       expect((el.variants, el.decimal, el.expiry), (false, false, false));
     });
 
+    test('الأنواع القديمة تُعامل كأزياء، وخيارات الإعداد الأول للأزياء فقط', () async {
+      expect(BusinessType.selectable, [BusinessType.fashion, BusinessType.clothes, BusinessType.shoes]);
+      final db = AppDatabase.memory();
+      await StoreConfig.forType(BusinessType.supermarket).save(db);
+      final c = (await StoreConfig.load(db))!;
+      expect((c.type, c.variants, c.decimal, c.expiry), (BusinessType.fashion, true, false, false));
+      await db.close();
+    });
+
+    test('«ملابس وأحذية» يضم مقاسات النوعين', () {
+      final f = BusinessType.fashion;
+      expect(f.sizeGroups.length, 2);
+      expect(f.sizePresets, containsAll(['M', 'XL', '36', '46']));
+      expect(f.units, ['قطعة', 'زوج']);
+      expect(f.colorPresets, contains('كحلي'));
+      final cfg = StoreConfig.forType(f);
+      expect((cfg.variants, cfg.decimal, cfg.expiry), (true, false, false));
+    });
+
     test('تحقق الكمية: عشرية فقط عند تفعيلها', () {
       final dec = StoreConfig.forType(BusinessType.supermarket);
       expect(dec.readQty('2.5'), 2.5);
@@ -59,7 +78,8 @@ void main() {
       expect(await StoreConfig.load(db), isNull);
       await StoreConfig.forType(BusinessType.shoes, currency: 'دينار').copyWith(decimal: true).save(db);
       final c = (await StoreConfig.load(db))!;
-      expect((c.type, c.variants, c.decimal, c.expiry, c.currency), (BusinessType.shoes, true, true, false, 'دينار'));
+      // التطبيق للأزياء: المقاس واللون دائماً، بلا كميات عشرية ولا صلاحية
+      expect((c.type, c.variants, c.decimal, c.expiry, c.currency), (BusinessType.shoes, true, false, false, 'دينار'));
       await db.close();
     });
   });

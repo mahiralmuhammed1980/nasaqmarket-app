@@ -1,5 +1,5 @@
 rules_version = '2';
-// قواعد Firestore لـ «نسق ماركت» (بلا Cloud Functions، تعمل على الخطة المجانية Spark).
+// قواعد Firestore لـ «نسق مودا» (بلا Cloud Functions، تعمل على الخطة المجانية Spark).
 //
 //  codes/{sha256(code)} : تنشئها أنت بسكربت tool/gen_codes.py (يتجاوز القواعد بحساب الخدمة).
 //                         {plan: '6m'|'12m'|'life', agent, batch, status: 'available'|'redeemed', ...}

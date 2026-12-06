@@ -1,7 +1,7 @@
 name: Release APK
 # يُشغَّل يدوياً (Actions ← Release APK ← Run workflow).
 # الوسم يُشتق من version في pubspec.yaml: 1.0.0+1 ← v1.0.0-1 (ارفع الرقم بعد + عند كل إصدار).
-# ينشر على Releases: nasaq_market.apk (للمندوبين والزبائن) و version.json (يقرؤه التحديث الداخلي).
+# ينشر على Releases: nasaq_moda.apk (للمندوبين والزبائن) و version.json (يقرؤه التحديث الداخلي).
 # يبني أيضاً AAB كملف مرفق (للانتقال لاحقاً إلى Google Play).
 on:
   workflow_dispatch:
@@ -63,7 +63,7 @@ jobs:
           DEFS="--dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=LICENSE_SECRET=$LICENSE_SECRET --dart-define=UPDATE_URL=https://github.com/${{ github.repository }}/releases/latest/download/version.json"
           flutter build apk --release $DEFS
           flutter build appbundle --release $DEFS
-          cp build/app/outputs/flutter-apk/app-release.apk nasaq_market.apk
+          cp build/app/outputs/flutter-apk/app-release.apk nasaq_moda.apk
 
       - name: تشخيص تسجيل Google (لا يطبع أسراراً)
         env:
@@ -73,7 +73,7 @@ jobs:
         run: |
           echo "== بصمة توقيع الـ APK الفعلية (يجب أن تطابق SHA-1 في Firebase: 12:79:7E:BA:...:2A:7E) =="
           AS=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$AS" verify --print-certs nasaq_market.apk 2>&1 | grep -E "certificate (SHA-1|SHA-256) digest|Verifies" || echo "تعذّر قراءة التوقيع"
+          "$AS" verify --print-certs nasaq_moda.apk 2>&1 | grep -E "certificate (SHA-1|SHA-256) digest|Verifies" || echo "تعذّر قراءة التوقيع"
           echo "== بصمة المفتاح المخزَّن في الأسرار =="
           keytool -list -v -keystore android/app/release.jks -alias "$KEY_ALIAS" -storepass "$KS_PASS" 2>&1 | grep -E "SHA1:|SHA256:|Alias name" || echo "تعذّر فتح المفتاح (كلمة المرور أو الاسم المستعار خطأ؟)"
           echo "== معرّف Web =="
@@ -86,7 +86,7 @@ jobs:
           case "$WEB_ID" in *" "*|*$'\n'*) echo "تحذير: فيه مسافة أو سطر جديد";; *) echo "بلا مسافات";; esac
 
       - name: ملف الإصدار (version.json)
-        run: python3 tool/make_version_json.py nasaq_market.apk "${{ github.repository }}" version.json "$(git log -1 --pretty=%s)"
+        run: python3 tool/make_version_json.py nasaq_moda.apk "${{ github.repository }}" version.json "$(git log -1 --pretty=%s)"
 
       - name: قراءة الإصدار
         id: ver
@@ -101,9 +101,9 @@ jobs:
           # الوسم الجديد يُنشأ على الـ commit الذي بُني منه الـ APK (وليس على آخر commit في main)
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
-          name: نسق ماركت ${{ steps.ver.outputs.tag }}
+          name: نسق مودا ${{ steps.ver.outputs.tag }}
           files: |
-            nasaq_market.apk
+            nasaq_moda.apk
             version.json
 
       - uses: actions/upload-artifact@v4

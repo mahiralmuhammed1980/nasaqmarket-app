@@ -67,7 +67,8 @@ void main() {
 
   testWidgets('بعد تسجيل الدخول أول مرة يُطلب اختيار نوع النشاط ثم يُفتح التطبيق', (t) async {
     final c = await boot(t, type: null);
-    expect(find.text('ما نوع نشاطك؟'), findsOneWidget);
+    expect(find.text('ما نوع محلك؟'), findsOneWidget);
+    expect(find.text('سوبر ماركت / بقالية'), findsNothing); // الأنواع الأخرى مخفية
     await t.tap(find.text('ملابس'));
     await t.pump();
     await t.enterText(find.widgetWithText(TextFormField, 'اسم المحل (يظهر في الفواتير)'), 'محل الأناقة');

@@ -64,7 +64,7 @@ class UpdateService {
   /// تنزيل الـ APK وتشغيل المثبّت. البيانات تبقى لأن الحزمة والتوقيع نفسهما.
   Stream<OtaEvent> install(UpdateInfo info) => OtaUpdate().execute(
         info.apkUrl,
-        destinationFilename: 'nasaq_market_${info.versionCode}.apk',
+        destinationFilename: 'nasaq_moda_${info.versionCode}.apk',
         sha256checksum: info.sha256,
       );
 }

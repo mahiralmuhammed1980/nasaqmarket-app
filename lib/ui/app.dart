@@ -18,7 +18,7 @@ class NasaqApp extends StatelessWidget {
     return AppScope(
       controller: controller,
       child: MaterialApp(
-        title: 'نسق ماركت',
+        title: 'نسق مودا',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar')],

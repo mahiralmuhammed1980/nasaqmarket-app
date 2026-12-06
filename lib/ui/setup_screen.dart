@@ -13,7 +13,7 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  BusinessType _type = BusinessType.supermarket;
+  BusinessType _type = BusinessType.fashion;
   final _name = TextEditingController();
   final _currency = TextEditingController(text: 'ل.س');
   bool _saving = false;
@@ -37,15 +37,15 @@ class _SetupScreenState extends State<SetupScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              'ما نوع نشاطك؟',
+              'ما نوع محلك؟',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
             const Text(
-              'نضبط التطبيق حسب نوع المحل، ويمكنك تغيير الخيارات لاحقاً من الإعدادات.',
+              'نضبط المقاسات والألوان الجاهزة حسب نوع محلك.',
             ),
             const SizedBox(height: 12),
-            for (final t in BusinessType.values)
+            for (final t in BusinessType.selectable)
               Card(
                 color: _type == t
                     ? Theme.of(context).colorScheme.primaryContainer

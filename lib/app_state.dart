@@ -125,7 +125,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// إعدادات المحل الحالية (نوع افتراضي «عام» قبل الإعداد الأول).
-  StoreConfig get cfg => config ?? StoreConfig.forType(BusinessType.general);
+  StoreConfig get cfg => config ?? StoreConfig.forType(BusinessType.fashion);
 
   Future<void> init() async {
     db = _injectedDb ?? openAppDatabase();

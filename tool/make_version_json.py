@@ -18,7 +18,7 @@ json.dump(
     {
         "versionCode": code,
         "versionName": name,
-        "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/nasaq_market.apk",
+        "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/nasaq_moda.apk",
         "sha256": sha,
         "notes": notes,
         "mandatory": False,

@@ -32,7 +32,7 @@ Future<Uint8List> buildSupplierStatementPdf(
     textDirection: pw.TextDirection.rtl,
     margin: const pw.EdgeInsets.all(28),
     build: (ctx) => [
-      pw.Text(ph.name.isEmpty ? 'نسق ماركت' : ph.name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+      pw.Text(ph.name.isEmpty ? 'نسق مودا' : ph.name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
       pw.Text('كشف حساب مورد', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
       pw.Text('المورد: ${st.supplier.name}', style: const pw.TextStyle(fontSize: 12)),
       pw.Text('تاريخ الطباعة: ${dateTimeFmt(DateTime.now())}', style: const pw.TextStyle(fontSize: 10)),

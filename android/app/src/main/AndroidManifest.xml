@@ -7,7 +7,7 @@
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
-        android:label="نسق ماركت"
+        android:label="نسق مودا"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
