@@ -568,6 +568,57 @@ class Repository {
     return r.fold<int>(0, (a, b) => a + b.remaining);
   }
 
+  /// يضيف إلى موديل موجود مقاسات/ألواناً جديدة (التوليفات الموجودة تُتخطى)، بنسخ بيانات [base]
+  /// (السعر والتكلفة والتصنيف والماركة والموسم والوحدة والحد الأدنى). يعيد معرّفات ما أُنشئ.
+  Future<List<int>> extendModel({
+    required Product base,
+    required List<String> sizes,
+    required List<String> colors,
+    double initialQty = 0,
+  }) async {
+    _w();
+    final all = await (db.select(db.products)..where((t) => t.archived.equals(false))).get();
+    String cell(String s, String c) => '${normKey(s)}|${normKey(c)}';
+    final existing = {
+      for (final p in all)
+        if (normKey(p.name) == normKey(base.name) && normKey(p.brand) == normKey(base.brand)) cell(p.size, p.color)
+    };
+    final ss = sizes.isEmpty ? [base.size] : sizes;
+    final cs = colors.isEmpty ? [base.color] : colors;
+    return db.transaction(() async {
+      final ids = <int>[];
+      for (final s in ss) {
+        for (final c in cs) {
+          if (existing.contains(cell(s, c))) continue;
+          existing.add(cell(s, c));
+          final id = await db.into(db.products).insert(ProductsCompanion.insert(
+                name: base.name,
+                category: Value(base.category),
+                unit: Value(base.unit),
+                salePrice: Value(base.salePrice),
+                costPrice: Value(base.costPrice),
+                minStock: Value(base.minStock),
+                defaultSupplierId: Value(base.defaultSupplierId),
+                brand: Value(base.brand),
+                season: Value(base.season),
+                size: Value(s),
+                color: Value(c),
+              ));
+          ids.add(id);
+          if (initialQty > 0) {
+            await db.into(db.batches).insert(BatchesCompanion.insert(
+                  productId: id,
+                  quantity: Value(q3(initialQty)),
+                  cost: Value(base.costPrice),
+                  notes: const Value('رصيد افتتاحي'),
+                ));
+          }
+        }
+      }
+      return ids;
+    });
+  }
+
   // ───────── المرتجعات والاستبدال ─────────
 
   Stream<List<SalesReturn>> watchReturns() => (db.select(db.salesReturns)

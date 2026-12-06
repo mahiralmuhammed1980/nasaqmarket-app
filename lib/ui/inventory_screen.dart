@@ -7,7 +7,9 @@ import '../core/format.dart';
 import '../core/gs1.dart';
 import '../data/database.dart';
 import '../data/repository.dart';
+import '../core/sizes.dart';
 import 'common.dart';
+import 'model_matrix_page.dart';
 import 'scanner.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -22,6 +24,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   String? _category;
   String? _brand;
   String? _season;
+  bool _models = false;
 
   Future<void> _scan() async {
     final raw = await scanBarcode(context);
@@ -78,6 +81,35 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (picked != null) setState(() => _season = picked);
   }
 
+  /// عرض الموديلات: بطاقة لكل موديل (الاسم + الماركة) تفتح لوحة المقاسات.
+  Widget _modelsList(List<ModelGroup> groups) => Centered(
+        child: ListView.separated(
+          padding: const EdgeInsets.only(bottom: 88),
+          itemCount: groups.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (_, i) {
+            final g = groups[i];
+            final sizes = g.sizes.where((s) => s.isNotEmpty).join(' ');
+            return ListTile(
+              leading: const Icon(Icons.checkroom_outlined),
+              title: Text(g.name),
+              subtitle: Text([
+                if (g.brand.isNotEmpty) g.brand,
+                if (g.category.isNotEmpty) g.category,
+                '${g.variants.length} توليفة',
+                if (sizes.isNotEmpty) sizes,
+              ].join(' • ')),
+              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(qtyFmt(g.totalStock), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: g.totalStock <= 0 ? Colors.red : null)),
+                if (g.outCount > 0) Text('نفد ${g.outCount}', style: TextStyle(fontSize: 12, color: Colors.red.shade800)),
+                if (g.outCount == 0 && g.lowCount > 0) Text('منخفض ${g.lowCount}', style: TextStyle(fontSize: 12, color: Colors.orange.shade900)),
+              ]),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ModelMatrixPage(name: g.name, brand: g.brand))),
+            );
+          },
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final cfg = context.app.cfg;
@@ -96,6 +128,15 @@ class _InventoryScreenState extends State<InventoryScreen> {
         SizedBox(
           height: 48,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: FilterChip(
+                avatar: const Icon(Icons.grid_view, size: 18),
+                label: const Text('الموديلات'),
+                selected: _models,
+                onSelected: (v) => setState(() => _models = v),
+              ),
+            ),
             for (final (k, l) in [
               ('all', 'الكل'),
               ('low', 'منخفض'),
@@ -151,6 +192,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 'expiring' => items.where((p) => p.nearestExpiry != null && p.nearestExpiry!.isBefore(soon)).toList(),
                 _ => items,
               };
+              if (_models && items.isNotEmpty) return _modelsList(groupModels(items));
               if (items.isEmpty) return const EmptyState(Icons.inventory_2_outlined, 'لا توجد أصناف مطابقة.\nأضف صنفاً جديداً أو استورد الجرد من «المزيد ← البيانات».');
               return Centered(
                 child: ListView.separated(
@@ -476,6 +518,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     if (p == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       appBar: AppBar(title: Text(p.displayName), actions: [
+        IconButton(
+            tooltip: 'لوحة المقاسات',
+            icon: const Icon(Icons.grid_view),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ModelMatrixPage(name: p.name, brand: p.brand)))),
         IconButton(
             icon: const Icon(Icons.edit),
             onPressed: () async {

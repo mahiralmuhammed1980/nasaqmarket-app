@@ -511,4 +511,62 @@ void main() {
     expect(t.takeException(), isNull);
     await finish(t, c);
   });
+
+  testWidgets('لوحة المقاسات: عرض الموديلات ثم الشبكة بالكميات، إنشاء توليفة ناقصة وإضافة مقاس', (t) async {
+    final db = AppDatabase.memory();
+    await t.runAsync(() async {
+      final repo = Repository(db);
+      // قميص زارا: S,M × أزرق,أسود بكمية 4 لكل توليفة، ثم نُفد (M,أسود) وتُحذف توليفة (S,أسود)
+      final ids = await repo.createVariants(
+          base: ProductsCompanion.insert(name: 'قميص', brand: const Value('زارا'), salePrice: const Value(100000), minStock: const Value(1)),
+          sizes: ['S', 'M'],
+          colors: ['أزرق', 'أسود'],
+          initialQty: 4);
+      final ps = await repo.watchProducts().first;
+      int idOf(String s, String c) => ps.firstWhere((p) => p.product.size == s && p.product.color == c).product.id;
+      await db.customStatement('UPDATE batches SET quantity = 0 WHERE product_id = ${idOf('M', 'أسود')}');
+      await db.customStatement('DELETE FROM batches WHERE product_id = ${idOf('S', 'أسود')}');
+      await db.customStatement('DELETE FROM products WHERE id = ${idOf('S', 'أسود')}');
+      expect(ids.length, 4);
+    });
+    final c = await bootWith(t, db);
+    await tab(t, 'المخزون');
+    await t.tap(find.text('الموديلات'));
+    await settle(t);
+    expect(find.text('قميص'), findsOneWidget);
+    expect(find.textContaining('3 توليفة'), findsOneWidget);
+    expect(find.text('نفد 1'), findsOneWidget);
+    await t.tap(find.text('قميص'));
+    await settle(t);
+    // الشبكة: رؤوس المقاسات والألوان ومجاميعها
+    expect(find.text('S'), findsOneWidget);
+    expect(find.text('M'), findsOneWidget);
+    expect(find.text('أزرق'), findsOneWidget);
+    expect(find.text('أسود'), findsOneWidget);
+    // المجموع: S-أزرق 4 + M-أزرق 4 + M-أسود 0 (نفد) = 8، ومجموع صف الأزرق 8 وعمود M 4
+    expect(find.text('8'), findsWidgets);
+    expect(find.text('إجمالي القطع'), findsOneWidget);
+    expect(find.text('0'), findsWidgets); // خلية النفاد
+    // نقر على «+» (التوليفة الناقصة S-أسود) وإنشاؤها بكمية 2
+    await t.tap(find.byIcon(Icons.add).first);
+    await settle(t);
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '2');
+    await t.tap(find.text('إنشاء'));
+    await settle(t);
+    var all = await t.runAsync(() => c.repo.watchProducts().first);
+    expect(all!.length, 4);
+    expect(all.firstWhere((p) => p.product.size == 'S' && p.product.color == 'أسود').stock, 2);
+    // إضافة مقاس XL عبر زر الإضافة
+    await t.tap(find.byIcon(Icons.add_box_outlined));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'مقاسات أخرى (افصل بفاصلة)'), 'XL');
+    await t.tap(find.text('إضافة'));
+    await settle(t);
+    all = await t.runAsync(() => c.repo.watchProducts().first);
+    expect(all!.length, 6); // XL × (أزرق، أسود)
+    expect(all.where((p) => p.product.size == 'XL').length, 2);
+    expect(find.text('XL'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await finish(t, c);
+  });
 }
