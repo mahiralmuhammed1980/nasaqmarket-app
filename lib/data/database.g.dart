@@ -742,6 +742,26 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _brandMeta = const VerificationMeta('brand');
+  @override
+  late final GeneratedColumn<String> brand = GeneratedColumn<String>(
+    'brand',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _seasonMeta = const VerificationMeta('season');
+  @override
+  late final GeneratedColumn<String> season = GeneratedColumn<String>(
+    'season',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _trackExpiryMeta = const VerificationMeta(
     'trackExpiry',
   );
@@ -772,6 +792,8 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     archived,
     size,
     color,
+    brand,
+    season,
     trackExpiry,
   ];
   @override
@@ -866,6 +888,18 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         color.isAcceptableOrUnknown(data['color']!, _colorMeta),
       );
     }
+    if (data.containsKey('brand')) {
+      context.handle(
+        _brandMeta,
+        brand.isAcceptableOrUnknown(data['brand']!, _brandMeta),
+      );
+    }
+    if (data.containsKey('season')) {
+      context.handle(
+        _seasonMeta,
+        season.isAcceptableOrUnknown(data['season']!, _seasonMeta),
+      );
+    }
     if (data.containsKey('track_expiry')) {
       context.handle(
         _trackExpiryMeta,
@@ -936,6 +970,14 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         DriftSqlType.string,
         data['${effectivePrefix}color'],
       )!,
+      brand: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}brand'],
+      )!,
+      season: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}season'],
+      )!,
       trackExpiry: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}track_expiry'],
@@ -968,6 +1010,12 @@ class Product extends DataClass implements Insertable<Product> {
   final String size;
   final String color;
 
+  /// الماركة (للتخفيضات والتقارير): نص حر، وقائمة الماركات تُستخرج من الأصناف.
+  final String brand;
+
+  /// الموسم: '' (غير محدد) | summer | winter | mid (خريفي/ربيعي) | all (دائم).
+  final String season;
+
   /// تاريخ الصلاحية اختياري: عند التفعيل يُطلب في الدفعات ويُنبَّه قبل الانتهاء.
   final bool trackExpiry;
   const Product({
@@ -984,6 +1032,8 @@ class Product extends DataClass implements Insertable<Product> {
     required this.archived,
     required this.size,
     required this.color,
+    required this.brand,
+    required this.season,
     required this.trackExpiry,
   });
   @override
@@ -1006,6 +1056,8 @@ class Product extends DataClass implements Insertable<Product> {
     map['archived'] = Variable<bool>(archived);
     map['size'] = Variable<String>(size);
     map['color'] = Variable<String>(color);
+    map['brand'] = Variable<String>(brand);
+    map['season'] = Variable<String>(season);
     map['track_expiry'] = Variable<bool>(trackExpiry);
     return map;
   }
@@ -1029,6 +1081,8 @@ class Product extends DataClass implements Insertable<Product> {
       archived: Value(archived),
       size: Value(size),
       color: Value(color),
+      brand: Value(brand),
+      season: Value(season),
       trackExpiry: Value(trackExpiry),
     );
   }
@@ -1052,6 +1106,8 @@ class Product extends DataClass implements Insertable<Product> {
       archived: serializer.fromJson<bool>(json['archived']),
       size: serializer.fromJson<String>(json['size']),
       color: serializer.fromJson<String>(json['color']),
+      brand: serializer.fromJson<String>(json['brand']),
+      season: serializer.fromJson<String>(json['season']),
       trackExpiry: serializer.fromJson<bool>(json['trackExpiry']),
     );
   }
@@ -1072,6 +1128,8 @@ class Product extends DataClass implements Insertable<Product> {
       'archived': serializer.toJson<bool>(archived),
       'size': serializer.toJson<String>(size),
       'color': serializer.toJson<String>(color),
+      'brand': serializer.toJson<String>(brand),
+      'season': serializer.toJson<String>(season),
       'trackExpiry': serializer.toJson<bool>(trackExpiry),
     };
   }
@@ -1090,6 +1148,8 @@ class Product extends DataClass implements Insertable<Product> {
     bool? archived,
     String? size,
     String? color,
+    String? brand,
+    String? season,
     bool? trackExpiry,
   }) => Product(
     id: id ?? this.id,
@@ -1107,6 +1167,8 @@ class Product extends DataClass implements Insertable<Product> {
     archived: archived ?? this.archived,
     size: size ?? this.size,
     color: color ?? this.color,
+    brand: brand ?? this.brand,
+    season: season ?? this.season,
     trackExpiry: trackExpiry ?? this.trackExpiry,
   );
   Product copyWithCompanion(ProductsCompanion data) {
@@ -1126,6 +1188,8 @@ class Product extends DataClass implements Insertable<Product> {
       archived: data.archived.present ? data.archived.value : this.archived,
       size: data.size.present ? data.size.value : this.size,
       color: data.color.present ? data.color.value : this.color,
+      brand: data.brand.present ? data.brand.value : this.brand,
+      season: data.season.present ? data.season.value : this.season,
       trackExpiry: data.trackExpiry.present
           ? data.trackExpiry.value
           : this.trackExpiry,
@@ -1148,6 +1212,8 @@ class Product extends DataClass implements Insertable<Product> {
           ..write('archived: $archived, ')
           ..write('size: $size, ')
           ..write('color: $color, ')
+          ..write('brand: $brand, ')
+          ..write('season: $season, ')
           ..write('trackExpiry: $trackExpiry')
           ..write(')'))
         .toString();
@@ -1168,6 +1234,8 @@ class Product extends DataClass implements Insertable<Product> {
     archived,
     size,
     color,
+    brand,
+    season,
     trackExpiry,
   );
   @override
@@ -1187,6 +1255,8 @@ class Product extends DataClass implements Insertable<Product> {
           other.archived == this.archived &&
           other.size == this.size &&
           other.color == this.color &&
+          other.brand == this.brand &&
+          other.season == this.season &&
           other.trackExpiry == this.trackExpiry);
 }
 
@@ -1204,6 +1274,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
   final Value<bool> archived;
   final Value<String> size;
   final Value<String> color;
+  final Value<String> brand;
+  final Value<String> season;
   final Value<bool> trackExpiry;
   const ProductsCompanion({
     this.id = const Value.absent(),
@@ -1219,6 +1291,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.archived = const Value.absent(),
     this.size = const Value.absent(),
     this.color = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.season = const Value.absent(),
     this.trackExpiry = const Value.absent(),
   });
   ProductsCompanion.insert({
@@ -1235,6 +1309,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.archived = const Value.absent(),
     this.size = const Value.absent(),
     this.color = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.season = const Value.absent(),
     this.trackExpiry = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Product> custom({
@@ -1251,6 +1327,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Expression<bool>? archived,
     Expression<String>? size,
     Expression<String>? color,
+    Expression<String>? brand,
+    Expression<String>? season,
     Expression<bool>? trackExpiry,
   }) {
     return RawValuesInsertable({
@@ -1267,6 +1345,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       if (archived != null) 'archived': archived,
       if (size != null) 'size': size,
       if (color != null) 'color': color,
+      if (brand != null) 'brand': brand,
+      if (season != null) 'season': season,
       if (trackExpiry != null) 'track_expiry': trackExpiry,
     });
   }
@@ -1285,6 +1365,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Value<bool>? archived,
     Value<String>? size,
     Value<String>? color,
+    Value<String>? brand,
+    Value<String>? season,
     Value<bool>? trackExpiry,
   }) {
     return ProductsCompanion(
@@ -1301,6 +1383,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       archived: archived ?? this.archived,
       size: size ?? this.size,
       color: color ?? this.color,
+      brand: brand ?? this.brand,
+      season: season ?? this.season,
       trackExpiry: trackExpiry ?? this.trackExpiry,
     );
   }
@@ -1347,6 +1431,12 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     if (color.present) {
       map['color'] = Variable<String>(color.value);
     }
+    if (brand.present) {
+      map['brand'] = Variable<String>(brand.value);
+    }
+    if (season.present) {
+      map['season'] = Variable<String>(season.value);
+    }
     if (trackExpiry.present) {
       map['track_expiry'] = Variable<bool>(trackExpiry.value);
     }
@@ -1369,6 +1459,8 @@ class ProductsCompanion extends UpdateCompanion<Product> {
           ..write('archived: $archived, ')
           ..write('size: $size, ')
           ..write('color: $color, ')
+          ..write('brand: $brand, ')
+          ..write('season: $season, ')
           ..write('trackExpiry: $trackExpiry')
           ..write(')'))
         .toString();
@@ -6232,6 +6324,8 @@ typedef $$ProductsTableCreateCompanionBuilder = ProductsCompanion Function({
   Value<bool> archived,
   Value<String> size,
   Value<String> color,
+  Value<String> brand,
+  Value<String> season,
   Value<bool> trackExpiry,
 });
 typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
@@ -6248,6 +6342,8 @@ typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
   Value<bool> archived,
   Value<String> size,
   Value<String> color,
+  Value<String> brand,
+  Value<String> season,
   Value<bool> trackExpiry,
 });
 
@@ -6397,6 +6493,16 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<String> get color => $composableBuilder(
     column: $table.color,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get season => $composableBuilder(
+    column: $table.season,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6573,6 +6679,16 @@ class $$ProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get season => $composableBuilder(
+    column: $table.season,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get trackExpiry => $composableBuilder(
     column: $table.trackExpiry,
     builder: (column) => ColumnOrderings(column),
@@ -6646,6 +6762,12 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<String> get color =>
       $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<String> get brand =>
+      $composableBuilder(column: $table.brand, builder: (column) => column);
+
+  GeneratedColumn<String> get season =>
+      $composableBuilder(column: $table.season, builder: (column) => column);
 
   GeneratedColumn<bool> get trackExpiry => $composableBuilder(
     column: $table.trackExpiry,
@@ -6798,6 +6920,8 @@ class $$ProductsTableTableManager
                 Value<bool> archived = const Value.absent(),
                 Value<String> size = const Value.absent(),
                 Value<String> color = const Value.absent(),
+                Value<String> brand = const Value.absent(),
+                Value<String> season = const Value.absent(),
                 Value<bool> trackExpiry = const Value.absent(),
               }) => ProductsCompanion(
                 id: id,
@@ -6813,6 +6937,8 @@ class $$ProductsTableTableManager
                 archived: archived,
                 size: size,
                 color: color,
+                brand: brand,
+                season: season,
                 trackExpiry: trackExpiry,
               ),
           createCompanionCallback:
@@ -6830,6 +6956,8 @@ class $$ProductsTableTableManager
                 Value<bool> archived = const Value.absent(),
                 Value<String> size = const Value.absent(),
                 Value<String> color = const Value.absent(),
+                Value<String> brand = const Value.absent(),
+                Value<String> season = const Value.absent(),
                 Value<bool> trackExpiry = const Value.absent(),
               }) => ProductsCompanion.insert(
                 id: id,
@@ -6845,6 +6973,8 @@ class $$ProductsTableTableManager
                 archived: archived,
                 size: size,
                 color: color,
+                brand: brand,
+                season: season,
                 trackExpiry: trackExpiry,
               ),
           withReferenceMapper: (p0) => p0

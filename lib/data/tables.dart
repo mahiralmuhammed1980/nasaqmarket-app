@@ -32,6 +32,12 @@ class Products extends Table {
   /// متغيّرات (ألبسة/أحذية): كل مقاس/لون صنف مستقل له باركوده ومخزونه.
   TextColumn get size => text().withDefault(const Constant(''))();
   TextColumn get color => text().withDefault(const Constant(''))();
+  /// الماركة (للتخفيضات والتقارير): نص حر، وقائمة الماركات تُستخرج من الأصناف.
+  TextColumn get brand => text().withDefault(const Constant(''))();
+
+  /// الموسم: '' (غير محدد) | summer | winter | mid (خريفي/ربيعي) | all (دائم).
+  TextColumn get season => text().withDefault(const Constant(''))();
+
   /// تاريخ الصلاحية اختياري: عند التفعيل يُطلب في الدفعات ويُنبَّه قبل الانتهاء.
   BoolColumn get trackExpiry => boolean().withDefault(const Constant(false))();
 }

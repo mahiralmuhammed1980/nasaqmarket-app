@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nasaq_market/core/business.dart';
 import 'package:nasaq_market/data/database.dart';
 import 'package:nasaq_market/data/repository.dart';
 
@@ -269,6 +270,58 @@ void main() {
       final inv = (await db.select(db.invoices).get()).single;
       await repo.settleInvoice(inv.id);
       expect(await repo.customerReceivables(), 0);
+    });
+  });
+
+  group('الماركة والموسم', () {
+    Future<int> fashion(String name, {String brand = '', String season = '', String category = '', String size = ''}) =>
+        repo.saveProduct(ProductsCompanion.insert(
+            name: name, brand: Value(brand), season: Value(season), category: Value(category), size: Value(size)));
+
+    test('التصفية بالماركة والموسم والبحث بالماركة', () async {
+      await fashion('قميص', brand: 'زارا', season: 'summer', category: 'رجالي');
+      await fashion('معطف', brand: 'زارا', season: 'winter', category: 'نسائي');
+      await fashion('حذاء', brand: 'نايك', season: 'all', category: 'أحذية');
+      await fashion('وشاح');
+      expect((await repo.watchProducts().first).length, 4);
+      expect((await repo.watchProducts(brand: 'زارا').first).length, 2);
+      expect((await repo.watchProducts(season: 'winter').first).single.product.name, 'معطف');
+      expect((await repo.watchProducts(brand: 'زارا', season: 'summer').first).single.product.name, 'قميص');
+      expect((await repo.watchProducts(query: 'نايك').first).single.product.name, 'حذاء');
+      expect(await repo.watchProducts(brand: 'غير موجودة').first, isEmpty);
+    });
+
+    test('قائمة الماركات فريدة ومرتبة وبلا فارغ ولا أصناف مؤرشفة', () async {
+      await fashion('أ', brand: 'نايك');
+      await fashion('ب', brand: 'زارا');
+      await fashion('ج', brand: 'زارا');
+      await fashion('د');
+      final archived = await fashion('هـ', brand: 'قديمة');
+      await repo.deleteProduct(archived); // بلا حركات فيُحذف
+      expect(await repo.brands(), ['زارا', 'نايك']);
+    });
+
+    test('مولّد التوليفات ينقل الماركة والموسم لكل التوليفات', () async {
+      await repo.createVariants(
+        base: ProductsCompanion.insert(name: 'قميص', brand: const Value('زارا'), season: const Value('summer')),
+        sizes: ['S', 'M'],
+        colors: ['أزرق', 'أسود'],
+      );
+      final all = await repo.watchProducts(brand: 'زارا', season: 'summer').first;
+      expect(all.length, 4);
+    });
+
+    test('تحويل نص الموسم إلى رمز', () {
+      expect(parseSeason('صيفي'), 'summer');
+      expect(parseSeason('شتوي'), 'winter');
+      expect(parseSeason('خريفي / ربيعي'), 'mid');
+      expect(parseSeason('ربيع'), 'mid');
+      expect(parseSeason('دائم'), 'all');
+      expect(parseSeason('winter'), 'winter');
+      expect(parseSeason(''), '');
+      expect(parseSeason('غير معروف'), '');
+      expect(seasonLabel('winter'), 'شتوي');
+      expect(seasonLabel(''), 'غير محدد');
     });
   });
 }

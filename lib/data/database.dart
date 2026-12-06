@@ -4,12 +4,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 
+import 'schema_versions.dart';
 import 'tables.dart';
 
 part 'database.g.dart';
 
 /// رقم مخطط قاعدة البيانات. ارفعه عند كل تعديل في الجداول وأضف خطوة في [onUpgrade].
-const int kSchemaVersion = 1;
+const int kSchemaVersion = 2;
 
 @DriftDatabase(tables: [
   Suppliers,
@@ -39,10 +40,19 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
           await _createIndexes();
         },
-        // عند رفع kSchemaVersion مستقبلاً: عدّل tables.dart ثم أضف خطوة ترحيل هنا
-        // (راجع drift: m.addColumn / m.createTable) واحتفظ بنسخة المخطط في drift_schemas
-        // لاختبار الترحيل. الإصدار الأول لا يحتاج ترحيلاً.
+        // ترحيل خطوة بخطوة يحفظ بيانات الزبائن. عند رفع kSchemaVersion:
+        //  1) عدّل tables.dart  2) dart run drift_dev schema dump lib/data/database.dart drift_schemas/drift_schema_vN.json
+        //  3) dart run drift_dev schema steps drift_schemas lib/data/schema_versions.dart
+        //  4) أضف الخطوة هنا  5) dart run drift_dev schema generate drift_schemas test/generated_migrations
+        //  6) أضف اختباراً في test/migration_test.dart
         onUpgrade: (m, from, to) async {
+          await stepByStep(
+            // v2: الماركة والموسم للأصناف (للتخفيضات والتقارير)
+            from1To2: (m, schema) async {
+              await m.addColumn(schema.products, schema.products.brand);
+              await m.addColumn(schema.products, schema.products.season);
+            },
+          )(m, from, to);
           await _createIndexes();
         },
         beforeOpen: (details) async {
@@ -63,6 +73,8 @@ class AppDatabase extends _$AppDatabase {
         'CREATE INDEX IF NOT EXISTS idx_cash_created ON cash_entries(created_at)');
     await customStatement(
         'CREATE INDEX IF NOT EXISTS idx_cash_supplier ON cash_entries(supplier_id)');
+    await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_products_brand ON products(brand)');
   }
 
   // ───────── إعدادات ─────────

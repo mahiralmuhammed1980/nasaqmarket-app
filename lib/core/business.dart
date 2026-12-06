@@ -75,6 +75,31 @@ enum BusinessType {
   }
 }
 
+/// المواسم: الرمز المخزَّن → الاسم المعروض. '' = غير محدد.
+const kSeasons = <String, String>{
+  'summer': 'صيفي',
+  'winter': 'شتوي',
+  'mid': 'خريفي / ربيعي',
+  'all': 'دائم',
+};
+
+String seasonLabel(String code) => kSeasons[code] ?? 'غير محدد';
+
+/// يحوّل نصاً حراً (من ملف استيراد مثلاً) إلى رمز موسم، أو '' إن لم يُعرف.
+String parseSeason(String raw) {
+  final t = raw.trim().toLowerCase();
+  if (t.isEmpty) return '';
+  if (kSeasons.containsKey(t)) return t;
+  for (final e in kSeasons.entries) {
+    if (e.value == raw.trim()) return e.key;
+  }
+  if (t.contains('صيف')) return 'summer';
+  if (t.contains('شت')) return 'winter';
+  if (t.contains('خريف') || t.contains('ربيع')) return 'mid';
+  if (t.contains('دائم') || t.contains('كل')) return 'all';
+  return '';
+}
+
 /// إعدادات المحل المحفوظة داخل قاعدة البيانات (فتدخل في النسخ الاحتياطي).
 /// الميزات الثلاث تُضبط افتراضياً من النوع ويمكن تغييرها من الإعدادات.
 class StoreConfig {

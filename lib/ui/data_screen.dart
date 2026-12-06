@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app_state.dart';
+import '../core/business.dart';
 import '../core/format.dart';
 import '../data/importers.dart';
 import '../data/table_reader.dart';
@@ -103,12 +104,12 @@ class _DataScreenState extends State<DataScreen> {
     final prods = await db.select(db.products).get();
     final batches = await db.select(db.batches).get();
     String esc(String s) => '"${s.replaceAll('"', '""')}"';
-    final b = StringBuffer('\uFEFFاسم الصنف,الباركود,التصنيف,الوحدة,المقاس,اللون,الكمية,التكلفة,السعر,الحد الأدنى,رقم الدفعة,تاريخ الانتهاء,موقع التخزين\n');
+    final b = StringBuffer('\uFEFFاسم الصنف,الباركود,الماركة,الموسم,التصنيف,الوحدة,المقاس,اللون,الكمية,التكلفة,السعر,الحد الأدنى,رقم الدفعة,تاريخ الانتهاء,موقع التخزين\n');
     String exp(DateTime? d) => d == null ? '' : dateFmt(d);
     for (final p in prods.where((p) => !p.archived)) {
       final bs = batches.where((x) => x.productId == p.id && x.quantity > 0).toList();
       List<String> row(double q, String batchNo, DateTime? e, int cost, String loc) => [
-            esc(p.name), esc(p.barcode ?? ''), esc(p.category), esc(p.unit), esc(p.size), esc(p.color),
+            esc(p.name), esc(p.barcode ?? ''), esc(p.brand), esc(p.season.isEmpty ? '' : seasonLabel(p.season)), esc(p.category), esc(p.unit), esc(p.size), esc(p.color),
             qtyFmt(q), '$cost', '${p.salePrice}', qtyFmt(p.minStock), esc(batchNo), exp(e), esc(loc),
           ];
       if (bs.isEmpty) b.writeln(row(0, '', null, p.costPrice, '').join(','));
@@ -181,7 +182,7 @@ class _ColumnsGuide extends StatelessWidget {
             Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'الجرد: اسم الصنف (مطلوب)، الباركود، التصنيف، الوحدة، المقاس، اللون، الكمية، التكلفة، السعر، الحد الأدنى، رقم الدفعة، تاريخ الانتهاء، موقع التخزين.\n\n'
+                'الجرد: اسم الصنف (مطلوب)، الباركود، الماركة، الموسم (صيفي/شتوي/خريفي/دائم)، التصنيف، الوحدة، المقاس، اللون، الكمية، التكلفة، السعر، الحد الأدنى، رقم الدفعة، تاريخ الانتهاء، موقع التخزين.\n\n'
                 'المقاس واللون للألبسة والأحذية: كل توليفة تُعتبر صنفاً مستقلاً. تاريخ الانتهاء اختياري ويفعّل تتبع الصلاحية للصنف.\n'
                 'الكميات العشرية مقبولة للبيع بالوزن (مثل 2.5).\n\n'
                 'التواريخ: 2027-12-31 أو 31/12/2027 أو 12/2027 (يُعتبر آخر الشهر).\n'

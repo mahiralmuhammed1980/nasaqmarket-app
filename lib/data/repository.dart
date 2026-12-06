@@ -163,12 +163,20 @@ class Repository {
     return (rows.map((p) => p.category.trim()).where((c) => c.isNotEmpty).toSet().toList()..sort());
   }
 
-  /// الأصناف مع مجموع الكمية وأقرب انتهاء، مع بحث اختياري (اسم/مقاس/لون/تصنيف/باركود).
-  Stream<List<ProductStock>> watchProducts({String query = '', String? category}) {
+  /// الماركات المستخدمة فعلاً (للتصفية والاقتراح والتخفيضات).
+  Future<List<String>> brands() async {
+    final rows = await (db.select(db.products)..where((t) => t.archived.equals(false))).get();
+    return (rows.map((p) => p.brand.trim()).where((c) => c.isNotEmpty).toSet().toList()..sort());
+  }
+
+  /// الأصناف مع مجموع الكمية وأقرب انتهاء، مع بحث اختياري (اسم/مقاس/لون/تصنيف/ماركة/باركود).
+  Stream<List<ProductStock>> watchProducts({String query = '', String? category, String? brand, String? season}) {
     final q = db.select(db.products)
       ..where((t) => t.archived.equals(false))
       ..orderBy([(t) => OrderingTerm.asc(t.name), (t) => OrderingTerm.asc(t.size), (t) => OrderingTerm.asc(t.color)]);
     if (category != null) q.where((t) => t.category.equals(category));
+    if (brand != null) q.where((t) => t.brand.equals(brand));
+    if (season != null) q.where((t) => t.season.equals(season));
     final qs = query.trim();
     if (qs.isNotEmpty) {
       q.where((t) =>
@@ -176,6 +184,7 @@ class Repository {
           t.size.like('%$qs%') |
           t.color.like('%$qs%') |
           t.category.like('%$qs%') |
+          t.brand.like('%$qs%') |
           t.barcode.like('%$qs%'));
     }
     return q.watch().asyncMap((products) async {

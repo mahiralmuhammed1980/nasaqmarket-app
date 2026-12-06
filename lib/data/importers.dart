@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../core/business.dart';
 import '../core/format.dart';
 import 'database.dart';
 import 'table_reader.dart';
@@ -97,6 +98,8 @@ class InventoryImporter {
           pid = await db.into(db.products).insert(ProductsCompanion.insert(
                 name: name,
                 category: Value(field(r, 'category')),
+                brand: Value(field(r, 'brand')),
+                season: Value(parseSeason(field(r, 'season'))),
                 size: Value(size),
                 color: Value(color),
                 unit: field(r, 'unit').isEmpty ? const Value.absent() : Value(field(r, 'unit')),
@@ -137,6 +140,6 @@ class InventoryImporter {
 }
 
 String inventoryTemplateCsv() =>
-    '\uFEFFاسم الصنف,الباركود,التصنيف,الوحدة,المقاس,اللون,الكمية,التكلفة,السعر,الحد الأدنى,رقم الدفعة,تاريخ الانتهاء,موقع التخزين\n'
-    'قميص قطن,6221000000011,رجالي,قطعة,M,أزرق,20,8000,15000,5,,,رف A1\n'
-    'أرز مصري,6221000000028,مواد غذائية,كغ,,,50.5,9000,12000,10,B100,2027-12-31,مستودع\n';
+    '\uFEFFاسم الصنف,الباركود,الماركة,الموسم,التصنيف,الوحدة,المقاس,اللون,الكمية,التكلفة,السعر,الحد الأدنى,موقع التخزين\n'
+    'قميص قطن,6221000000011,زارا,صيفي,رجالي,قطعة,M,أزرق,20,8000,15000,5,رف A1\n'
+    'حذاء رياضي,6221000000028,نايك,دائم,أحذية,زوج,42,أسود,10,30000,55000,3,رف B2\n';

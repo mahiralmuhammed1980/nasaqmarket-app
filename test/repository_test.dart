@@ -166,6 +166,18 @@ void main() {
       expect(all.map((p) => p.stock).toSet(), {10.0, 6.0});
     });
 
+    test('استيراد الماركة والموسم للأصناف الجديدة', () async {
+      final t = readTable(
+          csv('اسم الصنف,الماركة,الموسم,المقاس,الكمية,السعر\n'
+              'قميص,زارا,صيفي,M,5,15000\n'
+              'معطف,H&M,شتوي,L,2,90000\n'),
+          'b.csv');
+      await InventoryImporter(db).apply(t);
+      final all = {for (final p in await db.select(db.products).get()) p.name: p};
+      expect((all['قميص']!.brand, all['قميص']!.season), ('زارا', 'summer'));
+      expect((all['معطف']!.brand, all['معطف']!.season), ('H&M', 'winter'));
+    });
+
     test('ملف بلا عمود الاسم يُرفض بوضوح', () async {
       final t = readTable(csv('x,y\n1,2\n'), 'c.csv');
       final pv = await InventoryImporter(db).preview(t);

@@ -287,4 +287,38 @@ void main() {
     expect(t.takeException(), isNull);
     await finish(t, c);
   });
+
+  testWidgets('إضافة صنف بماركة وموسم من الواجهة ثم تصفية القائمة بهما', (t) async {
+    final c = await boot(t, type: BusinessType.fashion);
+    await tab(t, 'المخزون');
+    Future<void> add(String name, String brand, String season) async {
+      await t.tap(find.text('صنف جديد'));
+      await settle(t);
+      await t.enterText(find.widgetWithText(TextFormField, 'اسم الصنف *'), name);
+      await t.enterText(find.widgetWithText(TextFormField, 'الماركة'), brand);
+      await t.tap(find.byType(DropdownButtonFormField<String>).first);
+      await settle(t);
+      await t.tap(find.text(season).last);
+      await settle(t);
+      await t.tap(find.text('حفظ'));
+      await settle(t);
+    }
+
+    await add('قميص', 'زارا', 'صيفي');
+    await add('معطف', 'نايك', 'شتوي');
+    final rows = await t.runAsync(() => c.db.select(c.db.products).get());
+    expect(rows!.map((p) => (p.name, p.brand, p.season)).toSet(), {('قميص', 'زارا', 'summer'), ('معطف', 'نايك', 'winter')});
+    expect(find.text('قميص'), findsOneWidget);
+    expect(find.text('معطف'), findsOneWidget);
+    // تصفية بالموسم
+    await t.dragUntilVisible(find.text('كل المواسم'), find.byType(ListView).first, const Offset(300, 0));
+    await t.tap(find.text('كل المواسم'));
+    await settle(t);
+    await t.tap(find.text('شتوي'));
+    await settle(t);
+    expect(find.text('قميص'), findsNothing);
+    expect(find.text('معطف'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await finish(t, c);
+  });
 }

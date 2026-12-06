@@ -84,6 +84,8 @@ const Map<String, List<String>> columnAliases = {
   'barcode': ['الباركود', 'باركود', 'barcode', 'gtin', 'ean'],
   'name': ['اسم الصنف', 'الاسم', 'الصنف', 'المنتج', 'name', 'product', 'item'],
   'category': ['التصنيف', 'الفئة', 'القسم', 'category'],
+  'brand': ['الماركة', 'العلامة التجارية', 'الشركة', 'brand'],
+  'season': ['الموسم', 'season'],
   'unit': ['الوحدة', 'unit'],
   'size': ['المقاس', 'القياس', 'size'],
   'color': ['اللون', 'color', 'colour'],

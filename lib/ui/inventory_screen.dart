@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../core/business.dart';
 import '../core/format.dart';
 import '../core/gs1.dart';
 import '../data/database.dart';
@@ -19,6 +20,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
   String _q = '';
   String _filter = 'all'; // all | low | expiring | out
   String? _category;
+  String? _brand;
+  String? _season;
 
   Future<void> _scan() async {
     final raw = await scanBarcode(context);
@@ -51,6 +54,30 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (picked != null) setState(() => _category = picked);
   }
 
+  Future<void> _pickBrand() async {
+    final brands = await context.repo.brands();
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: brands.isEmpty
+            ? const SizedBox(height: 160, child: EmptyState(Icons.sell_outlined, 'لا توجد ماركات بعد. أضف ماركة عند إنشاء الصنف.'))
+            : ListView(shrinkWrap: true, children: [for (final b in brands) ListTile(title: Text(b), onTap: () => Navigator.pop(context, b))]),
+      ),
+    );
+    if (picked != null) setState(() => _brand = picked);
+  }
+
+  Future<void> _pickSeason() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [for (final e in kSeasons.entries) ListTile(title: Text(e.value), onTap: () => Navigator.pop(context, e.key))]),
+      ),
+    );
+    if (picked != null) setState(() => _season = picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cfg = context.app.cfg;
@@ -62,7 +89,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       ),
       body: Column(children: [
         SearchBox(
-          hint: cfg.variants ? 'ابحث بالاسم أو المقاس أو اللون أو الباركود' : 'ابحث بالاسم أو التصنيف أو الباركود',
+          hint: 'ابحث بالاسم أو الماركة أو المقاس أو اللون أو الباركود',
           onChanged: (v) => setState(() => _q = v),
           trailing: IconButton.filledTonal(onPressed: _scan, icon: const Icon(Icons.qr_code_scanner), tooltip: 'مسح باركود'),
         ),
@@ -89,11 +116,31 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 onPressed: _pickCategory,
               ),
             ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: InputChip(
+                avatar: const Icon(Icons.sell_outlined, size: 18),
+                label: Text(_brand ?? 'كل الماركات'),
+                selected: _brand != null,
+                onDeleted: _brand == null ? null : () => setState(() => _brand = null),
+                onPressed: _pickBrand,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: InputChip(
+                avatar: const Icon(Icons.wb_sunny_outlined, size: 18),
+                label: Text(_season == null ? 'كل المواسم' : seasonLabel(_season!)),
+                selected: _season != null,
+                onDeleted: _season == null ? null : () => setState(() => _season = null),
+                onPressed: _pickSeason,
+              ),
+            ),
           ]),
         ),
         Expanded(
           child: StreamBuilder<List<ProductStock>>(
-            stream: context.repo.watchProducts(query: _q, category: _category),
+            stream: context.repo.watchProducts(query: _q, category: _category, brand: _brand, season: _season),
             builder: (ctx, snap) {
               if (!snap.hasData) return const Center(child: CircularProgressIndicator());
               var items = snap.data!;
@@ -116,6 +163,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     return ListTile(
                       title: Text(it.product.displayName),
                       subtitle: Text([
+                        if (it.product.brand.isNotEmpty) it.product.brand,
                         if (it.product.category.isNotEmpty) it.product.category,
                         'السعر ${money(it.product.salePrice)}',
                         if (it.product.trackExpiry && it.nearestExpiry != null) 'أقرب انتهاء ${dateFmt(it.nearestExpiry)}',
@@ -158,6 +206,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
   final _form = GlobalKey<FormState>();
   late final name = TextEditingController(text: widget.product?.name);
   late final cat = TextEditingController(text: widget.product?.category);
+  late final brand = TextEditingController(text: widget.product?.brand);
+  late String _season = widget.product?.season ?? '';
   late final unit = TextEditingController(text: widget.product?.unit ?? context.appRead.cfg.type.defaultUnit);
   late final sale = TextEditingController(text: widget.product == null ? '' : '${widget.product!.salePrice}');
   late final cost = TextEditingController(text: widget.product == null ? '' : '${widget.product!.costPrice}');
@@ -219,6 +269,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
       id: _isNew ? const Value.absent() : Value(widget.product!.id),
       name: Value(name.text.trim()),
       category: Value(cat.text.trim()),
+      brand: Value(brand.text.trim()),
+      season: Value(_season),
       unit: Value(unit.text.trim().isEmpty ? cfg.type.defaultUnit : unit.text.trim()),
       salePrice: Value(parseInt(sale.text) ?? 0),
       costPrice: Value(parseInt(cost.text) ?? 0),
@@ -301,6 +353,28 @@ class _ProductFormPageState extends State<ProductFormPage> {
                   Expanded(child: formField('الوحدة', unit, suffix: _menu(cfg.type.units, (v) => setState(() => unit.text = v)))),
                 ]);
               },
+            ),
+            FutureBuilder<List<String>>(
+              future: context.repo.brands(),
+              builder: (ctx, s) => Row(children: [
+                Expanded(child: formField('الماركة', brand, suffix: _menu(s.data ?? const [], (v) => setState(() => brand.text = v), tooltip: 'الماركات'))),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _season,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'الموسم', border: OutlineInputBorder()),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('غير محدد')),
+                        for (final e in kSeasons.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+                      ],
+                      onChanged: (v) => _season = v ?? '',
+                    ),
+                  ),
+                ),
+              ]),
             ),
             if (cfg.variants && !_isNew) Row(children: [Expanded(child: formField('المقاس', size)), const SizedBox(width: 8), Expanded(child: formField('اللون', color))]),
             if (cfg.variants && _isNew)
@@ -430,6 +504,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       _kv('التكلفة', money(p.costPrice)),
                       _kv('الحد الأدنى', qtyFmt(p.minStock)),
                       if (p.barcode != null) _kv('الباركود', p.barcode!),
+                      if (p.brand.isNotEmpty) _kv('الماركة', p.brand),
+                      if (p.season.isNotEmpty) _kv('الموسم', seasonLabel(p.season)),
                       if (p.category.isNotEmpty) _kv('التصنيف', p.category),
                       if (p.size.isNotEmpty) _kv('المقاس', p.size),
                       if (p.color.isNotEmpty) _kv('اللون', p.color),
