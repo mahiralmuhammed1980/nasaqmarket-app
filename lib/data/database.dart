@@ -10,7 +10,7 @@ import 'tables.dart';
 part 'database.g.dart';
 
 /// رقم مخطط قاعدة البيانات. ارفعه عند كل تعديل في الجداول وأضف خطوة في [onUpgrade].
-const int kSchemaVersion = 2;
+const int kSchemaVersion = 3;
 
 @DriftDatabase(tables: [
   Suppliers,
@@ -24,6 +24,7 @@ const int kSchemaVersion = 2;
   AppSettings,
   CashEntries,
   CashClosings,
+  DiscountCampaigns,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -51,6 +52,12 @@ class AppDatabase extends _$AppDatabase {
             from1To2: (m, schema) async {
               await m.addColumn(schema.products, schema.products.brand);
               await m.addColumn(schema.products, schema.products.season);
+            },
+            // v3: حملات التخفيض + السعر الأصلي واسم التخفيض في بنود الفواتير
+            from2To3: (m, schema) async {
+              await m.createTable(schema.discountCampaigns);
+              await m.addColumn(schema.invoiceItems, schema.invoiceItems.listPrice);
+              await m.addColumn(schema.invoiceItems, schema.invoiceItems.discountLabel);
             },
           )(m, from, to);
           await _createIndexes();

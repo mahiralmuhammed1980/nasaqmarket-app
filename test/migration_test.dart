@@ -8,7 +8,7 @@ void main() {
   late SchemaVerifier verifier;
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  test('الترحيل من الإصدار 1 إلى 2 يحفظ بيانات المحل كاملة ويضيف الماركة والموسم', () async {
+  test('الترحيل من الإصدار 1 إلى 3 يحفظ بيانات المحل كاملة ويضيف الماركة والموسم والتخفيضات', () async {
     final schema = await verifier.schemaAt(1);
     final raw = schema.rawDatabase;
     raw.execute("INSERT INTO suppliers(name, phone) VALUES ('مورد قديم', '011')");
@@ -23,7 +23,7 @@ void main() {
     raw.execute("INSERT INTO app_settings(key, value) VALUES ('invoice_counter', '1')");
 
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 2); // يتحقق أيضاً أن المخطط النهائي مطابق تماماً
+    await verifier.migrateAndValidate(db, 3); // يتحقق أيضاً أن المخطط النهائي مطابق تماماً
     final p = await db.select(db.products).getSingle();
     expect(p.name, 'قميص');
     expect(p.size, 'M');
@@ -36,7 +36,28 @@ void main() {
     expect((await db.select(db.invoiceItems).getSingle()).lineTotal, 30000);
     expect((await db.select(db.cashEntries).getSingle()).amount, 30000);
     expect(await db.getSetting('store_name'), 'محل الأناقة');
+    final item = await db.select(db.invoiceItems).getSingle();
+    expect((item.listPrice, item.discountLabel), (0, '')); // فواتير قديمة بلا تخفيض مسجَّل
+    expect(await db.select(db.discountCampaigns).get(), isEmpty);
     expect(await db.nextInvoiceNumber(), 'INV-000002');
+    await db.close();
+  });
+
+  test('الترحيل من الإصدار 2 إلى 3 يضيف جدول الحملات وأعمدة التخفيض ويحفظ الماركات', () async {
+    final schema = await verifier.schemaAt(2);
+    final raw = schema.rawDatabase;
+    raw.execute("INSERT INTO products(name, sale_price, brand, season) VALUES ('معطف', 90000, 'زارا', 'winter')");
+    raw.execute("INSERT INTO invoices(number, created_at, customer_name, subtotal, total, paid_amount) "
+        "VALUES ('INV-000001', strftime('%s','now'), '', 90000, 90000, 90000)");
+    raw.execute("INSERT INTO invoice_items(invoice_id, product_id, product_name, quantity, unit_price, line_total) "
+        "VALUES (1, 1, 'معطف', 1, 90000, 90000)");
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 3);
+    final p = await db.select(db.products).getSingle();
+    expect((p.brand, p.season), ('زارا', 'winter'));
+    expect((await db.select(db.invoiceItems).getSingle()).listPrice, 0);
+    await db.into(db.discountCampaigns).insert(DiscountCampaignsCompanion.insert(name: 'شتاء', createdAt: DateTime.now()));
+    expect((await db.select(db.discountCampaigns).getSingle()).kind, 'percent');
     await db.close();
   });
 }

@@ -27,8 +27,14 @@ extension ProductLabel on Product {
 class InvoiceLine {
   final int productId;
   final double quantity;
+
+  /// سعر الوحدة بعد التخفيض (هو المحسوب في الفاتورة).
   final int unitPrice;
-  const InvoiceLine(this.productId, this.quantity, this.unitPrice);
+
+  /// السعر الأصلي قبل التخفيض (0 = غير معروف)، واسم التخفيض المطبَّق إن وُجد.
+  final int listPrice;
+  final String discountLabel;
+  const InvoiceLine(this.productId, this.quantity, this.unitPrice, {this.listPrice = 0, this.discountLabel = ''});
 }
 
 class CashSummary {
@@ -343,6 +349,8 @@ class Repository {
               quantity: qty,
               unitPrice: l.unitPrice,
               unitCost: Value(product.costPrice),
+              listPrice: Value(l.listPrice),
+              discountLabel: Value(l.discountLabel),
               lineTotal: lineTotal,
             ));
         var remaining = qty;
@@ -478,6 +486,41 @@ class Repository {
     final r = await (db.select(db.invoices)..where((t) => t.paymentStatus.equals('paid').not())).get();
     return r.fold<int>(0, (a, b) => a + (b.total - b.paidAmount));
   }
+
+  // ───────── حملات التخفيض ─────────
+
+  Stream<List<DiscountCampaign>> watchCampaigns() => (db.select(db.discountCampaigns)
+        ..orderBy([(t) => OrderingTerm.desc(t.createdAt), (t) => OrderingTerm.desc(t.id)]))
+      .watch();
+
+  /// الحملات المفعّلة (الفلترة بالتاريخ تتم في محرك الخصم).
+  Future<List<DiscountCampaign>> activeCampaigns() =>
+      (db.select(db.discountCampaigns)..where((t) => t.active.equals(true))).get();
+
+  Future<int> saveCampaign(DiscountCampaignsCompanion c) {
+    _w();
+    return db.into(db.discountCampaigns).insertOnConflictUpdate(c);
+  }
+
+  Future<void> setCampaignActive(int id, bool on) {
+    _w();
+    return (db.update(db.discountCampaigns)..where((t) => t.id.equals(id)))
+        .write(DiscountCampaignsCompanion(active: Value(on)));
+  }
+
+  Future<void> deleteCampaign(int id) {
+    _w();
+    return (db.delete(db.discountCampaigns)..where((t) => t.id.equals(id))).go();
+  }
+
+  /// أسماء الموديلات (تجمع توليفات المقاس واللون تحت اسم واحد) لاختيار أصناف الحملة.
+  Future<List<String>> modelNames() async {
+    final rows = await (db.select(db.products)..where((t) => t.archived.equals(false))).get();
+    return rows.map((p) => p.name.trim()).where((n) => n.isNotEmpty).toSet().toList()..sort();
+  }
+
+  Future<List<Product>> allActiveProducts() =>
+      (db.select(db.products)..where((t) => t.archived.equals(false))).get();
 
   // ───────── المشتريات ─────────
   Stream<List<PurchaseOrder>> watchOrders() => (db.select(db.purchaseOrders)

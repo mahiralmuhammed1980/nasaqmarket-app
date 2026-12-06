@@ -95,7 +95,16 @@ Future<Uint8List> buildInvoicePdf(
           ),
           for (final it in items)
             pw.TableRow(children: [
-              cell(it.productName),
+              pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                  pw.Text(it.productName, style: const pw.TextStyle(fontSize: 11)),
+                  if (it.listPrice > it.unitPrice)
+                    pw.Text(
+                        'السعر الأصلي ${numFmt(it.listPrice)}${it.discountLabel.isEmpty ? '' : ' - ${it.discountLabel}'}',
+                        style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                ]),
+              ),
               cell(qtyFmt(it.quantity), align: pw.TextAlign.center),
               cell(numFmt(it.unitPrice), align: pw.TextAlign.center),
               cell(numFmt(it.lineTotal), align: pw.TextAlign.center),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nasaq_market/app_state.dart';
 import 'package:nasaq_market/core/business.dart';
+import 'package:nasaq_market/core/discounts.dart';
 import 'package:nasaq_market/data/database.dart';
 import 'package:nasaq_market/data/repository.dart';
 import 'package:nasaq_market/ui/supplier_statement_page.dart';
@@ -318,6 +319,112 @@ void main() {
     await settle(t);
     expect(find.text('قميص'), findsNothing);
     expect(find.text('معطف'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await finish(t, c);
+  });
+
+  Future<AppController> bootWith(WidgetTester t, AppDatabase db, {Size size = const Size(700, 1800)}) async {
+    t.view.physicalSize = size;
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
+    final c = AppController(database: db, kvStore: MemoryKv(), forceSignedIn: true, presetType: BusinessType.fashion, freeUntil: DateTime(2100));
+    await t.pumpWidget(NasaqApp(controller: c));
+    await t.runAsync(() => c.init());
+    await settle(t);
+    return c;
+  }
+
+  Future<void> seedFashion(WidgetTester t, AppDatabase db) => t.runAsync(() async {
+        final shirt = await db.into(db.products).insert(ProductsCompanion.insert(
+            name: 'قميص', salePrice: const Value(100000), costPrice: const Value(50000), brand: const Value('زارا')));
+        final shoe = await db.into(db.products).insert(ProductsCompanion.insert(
+            name: 'حذاء', salePrice: const Value(200000), costPrice: const Value(100000), brand: const Value('نايك')));
+        for (final id in [shirt, shoe]) {
+          await db.into(db.batches).insert(BatchesCompanion.insert(productId: id, quantity: const Value(5)));
+        }
+        await db.into(db.discountCampaigns).insert(DiscountCampaignsCompanion.insert(
+            name: 'كل المحل', createdAt: DateTime(2026, 1, 1), value: const Value(10)));
+        await db.into(db.discountCampaigns).insert(DiscountCampaignsCompanion.insert(
+            name: 'زارا', createdAt: DateTime(2026, 1, 2), value: const Value(30), scopeType: const Value('brand'), scopeValues: Value(encodeScope(['زارا']))));
+      });
+
+  testWidgets('الفاتورة تطبّق التخفيض الأخص تلقائياً (زارا 30% والباقي 10%) ثم خصم يدوي مع تنبيه التكلفة', (t) async {
+    final db = AppDatabase.memory();
+    await seedFashion(t, db);
+    final c = await bootWith(t, db);
+    await tab(t, 'المبيعات');
+    await t.tap(find.text('فاتورة جديدة'));
+    await settle(t);
+    for (final n in ['قميص', 'حذاء']) {
+      await t.tap(find.text('إضافة صنف'));
+      await settle(t);
+      await t.tap(find.text(n).last);
+      await settle(t);
+    }
+    expect(find.textContaining('70,000'), findsWidgets); // قميص زارا: 100000 − 30%
+    expect(find.textContaining('180,000'), findsWidgets); // حذاء: 200000 − 10%
+    expect(find.textContaining('تخفيض: زارا (30%)'), findsOneWidget);
+    expect(find.textContaining('تخفيض: كل المحل (10%)'), findsOneWidget);
+    // خصم يدوي على القميص: 60% ← 40000 أقل من التكلفة 50000
+    await t.tap(find.text('قميص'));
+    await settle(t);
+    await t.tap(find.text('نسبة %'));
+    await t.pump();
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '60');
+    await t.pump();
+    expect(find.textContaining('السعر بعد الخصم: 40,000'), findsOneWidget);
+    expect(find.textContaining('تنبيه: أقل من التكلفة'), findsOneWidget);
+    await t.tap(find.text('حفظ'));
+    await settle(t);
+    expect(find.textContaining('تنبيه: السعر أقل من التكلفة'), findsOneWidget);
+    expect(find.textContaining('تخفيض: خصم يدوي'), findsOneWidget);
+    await t.ensureVisible(find.text('حفظ الفاتورة'));
+    await t.tap(find.text('حفظ الفاتورة'));
+    await settle(t, rounds: 5);
+    final items = await t.runAsync(() => c.db.select(c.db.invoiceItems).get());
+    final byName = {for (final i in items!) i.productName: i};
+    expect((byName['قميص']!.listPrice, byName['قميص']!.unitPrice, byName['قميص']!.discountLabel), (100000, 40000, 'خصم يدوي'));
+    expect((byName['حذاء']!.listPrice, byName['حذاء']!.unitPrice, byName['حذاء']!.discountLabel), (200000, 180000, 'كل المحل (10%)'));
+    final inv = (await t.runAsync(() => c.db.select(c.db.invoices).get()))!.single;
+    expect(inv.total, 220000); // 40000 + 180000
+    expect(t.takeException(), isNull);
+    await finish(t, c);
+  });
+
+  testWidgets('إنشاء حملة تخفيض من الواجهة (ماركة زارا 30%) وتظهر في القائمة وتؤثر على البيع', (t) async {
+    final db = AppDatabase.memory();
+    await t.runAsync(() async {
+      await db.into(db.products).insert(ProductsCompanion.insert(name: 'قميص', salePrice: const Value(100000), costPrice: const Value(80000), brand: const Value('زارا')));
+    });
+    final c = await bootWith(t, db);
+    await tab(t, 'المزيد');
+    await t.tap(find.text('التخفيضات'));
+    await settle(t);
+    await t.tap(find.text('حملة جديدة'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextFormField, 'اسم الحملة *'), 'تخفيضات الشتاء');
+    await t.enterText(find.widgetWithText(TextFormField, 'النسبة % *'), '30');
+    await t.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await settle(t);
+    await t.tap(find.text('ماركة').last);
+    await settle(t);
+    await t.tap(find.text('اختيار'));
+    await settle(t);
+    await t.tap(find.text('زارا').last);
+    await t.pump();
+    await t.tap(find.text('تم (1)'));
+    await settle(t);
+    // تنبيه: 100000 − 30% = 70000 أقل من التكلفة 80000
+    expect(find.textContaining('تشمل 1 صنفاً'), findsOneWidget);
+    expect(find.textContaining('سيُباع بأقل من التكلفة'), findsOneWidget);
+    await t.tap(find.text('حفظ'));
+    await settle(t);
+    final saved = await t.runAsync(() => c.db.select(c.db.discountCampaigns).get());
+    expect(saved!.single.name, 'تخفيضات الشتاء');
+    expect((saved.single.kind, saved.single.value, saved.single.scopeType), ('percent', 30, 'brand'));
+    expect(decodeScope(saved.single.scopeValues), ['زارا']);
+    expect(find.textContaining('تخفيضات الشتاء'), findsOneWidget);
+    expect(find.text('جارية'), findsOneWidget);
     expect(t.takeException(), isNull);
     await finish(t, c);
   });

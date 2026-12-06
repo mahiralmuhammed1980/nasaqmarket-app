@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import '../app_state.dart';
+import '../core/discounts.dart';
 import '../core/format.dart';
 import '../core/gs1.dart';
 import '../data/database.dart';
@@ -69,9 +70,21 @@ class _Line {
   final Product product;
   final double stock;
   double qty;
+
+  /// السعر الأصلي، والسعر بعد التخفيض (تلقائي من الحملات أو يدوي)، واسم التخفيض.
+  final int listPrice;
   int price;
-  _Line(this.product, this.stock) : qty = 1, price = product.salePrice;
+  String label;
+  _Line(this.product, this.stock, {AppliedDiscount? applied})
+      : qty = 1,
+        listPrice = product.salePrice,
+        price = applied?.netPrice ?? product.salePrice,
+        label = applied?.label ?? '';
   int get total => (qty * price).round();
+  bool get discounted => price < listPrice;
+
+  /// تنبيه (لا منع): البيع بأقل من التكلفة.
+  bool get belowCost => product.costPrice > 0 && price < product.costPrice;
 }
 
 class NewInvoicePage extends StatefulWidget {
@@ -88,8 +101,19 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
   final paid = TextEditingController();
   final notes = TextEditingController();
   final lines = <_Line>[];
+  List<DiscountCampaign> _campaigns = [];
   String method = 'cash';
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    context.repoRead.activeCampaigns().then((c) {
+      if (mounted) setState(() => _campaigns = c);
+    });
+  }
+
+  AppliedDiscount? _auto(Product p) => resolveDiscount(p, _campaigns, context.appRead.effectiveNow);
 
   int get subtotal => lines.fold(0, (a, l) => a + l.total);
   int get disc => parseInt(discount.text) ?? 0;
@@ -103,7 +127,7 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
       if (i >= 0) {
         lines[i].qty = q3(lines[i].qty + 1);
       } else {
-        lines.add(_Line(p, stock));
+        lines.add(_Line(p, stock, applied: _auto(p)));
       }
     });
   }
@@ -112,7 +136,7 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
     final p = await showModalBottomSheet<Product>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _ProductPicker(),
+      builder: (_) => _ProductPicker(auto: _auto),
     );
     if (p != null) _addProduct(p);
   }
@@ -146,7 +170,7 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
       final inv = await context.repo.createInvoice(
         customerName: name.text.trim(),
         customerPhone: phone.text.trim(),
-        lines: [for (final l in lines) InvoiceLine(l.product.id, l.qty, l.price)],
+        lines: [for (final l in lines) InvoiceLine(l.product.id, l.qty, l.price, listPrice: l.listPrice, discountLabel: l.label)],
         discount: disc,
         paymentMethod: method,
         paidAmount: paidAmt,
@@ -161,6 +185,69 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// خصم على الصنف: سعر مباشر، أو نسبة %، أو مبلغ من سعر القطعة (يمكن إلغاؤه وإعادة السعر الأصلي).
+  Future<void> _editPrice(_Line l) async {
+    final c = TextEditingController();
+    var mode = 0; // 0 سعر مباشر | 1 نسبة % | 2 مبلغ مخصوم
+    c.text = '${l.price}';
+    final res = await showDialog<(int, String)>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+        int? preview() {
+          final n = parseInt(c.text);
+          if (n == null || n < 0) return null;
+          return switch (mode) {
+            0 => n,
+            1 => n > 100 ? null : (l.listPrice * (100 - n) / 100).round(),
+            _ => l.listPrice - n < 0 ? 0 : l.listPrice - n,
+          };
+        }
+
+        final p = preview();
+        return AlertDialog(
+          title: Text('سعر ${l.product.displayName}'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('السعر الأصلي: ${money(l.listPrice)}'),
+            const SizedBox(height: 8),
+            SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 0, label: Text('السعر')),
+                ButtonSegment(value: 1, label: Text('نسبة %')),
+                ButtonSegment(value: 2, label: Text('مبلغ')),
+              ],
+              selected: {mode},
+              onSelectionChanged: (s) => setS(() {
+                mode = s.first;
+                c.text = mode == 0 ? '${l.price}' : '';
+              }),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: c,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              onChanged: (_) => setS(() {}),
+              decoration: InputDecoration(labelText: mode == 0 ? 'سعر الوحدة' : (mode == 1 ? 'نسبة الخصم %' : 'مبلغ الخصم من القطعة'), border: const OutlineInputBorder()),
+            ),
+            if (p != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('السعر بعد الخصم: ${money(p)}', style: const TextStyle(fontWeight: FontWeight.bold))),
+            if (p != null && l.product.costPrice > 0 && p < l.product.costPrice)
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text('تنبيه: أقل من التكلفة (${money(l.product.costPrice)})', style: TextStyle(color: Colors.orange.shade900))),
+          ]),
+          actions: [
+            if (l.discounted) TextButton(onPressed: () => Navigator.pop(ctx, (l.listPrice, 'reset')), child: const Text('إلغاء الخصم')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            FilledButton(onPressed: p == null ? null : () => Navigator.pop(ctx, (p, 'manual')), child: const Text('حفظ')),
+          ],
+        );
+      }),
+    );
+    if (res == null) return;
+    setState(() {
+      l.price = res.$1;
+      l.label = res.$2 == 'reset' || res.$1 >= l.listPrice ? '' : 'خصم يدوي';
+    });
   }
 
   Future<void> _editQty(_Line l) async {
@@ -203,8 +290,17 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
                   final over = l.qty > l.stock;
                   return ListTile(
                     title: Text(l.product.displayName),
-                    subtitle: Text('${money(l.price)} × ${qtyFmt(l.qty)} = ${money(l.total)}${over ? '\nالمتاح ${qtyFmt(l.stock)} فقط' : ''}',
-                        style: TextStyle(color: over ? Theme.of(context).colorScheme.error : null)),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text.rich(TextSpan(children: [
+                        if (l.discounted)
+                          TextSpan(text: '${money(l.listPrice)}  ', style: const TextStyle(decoration: TextDecoration.lineThrough, color: Colors.grey)),
+                        TextSpan(text: '${money(l.price)} × ${qtyFmt(l.qty)} = ${money(l.total)}'),
+                      ])),
+                      if (l.discounted && l.label.isNotEmpty) Text('تخفيض: ${l.label}', style: TextStyle(color: Colors.green.shade800, fontSize: 12)),
+                      if (l.belowCost) Text('تنبيه: السعر أقل من التكلفة (${money(l.product.costPrice)})', style: TextStyle(color: Colors.orange.shade900, fontSize: 12, fontWeight: FontWeight.bold)),
+                      if (over) Text('المتاح ${qtyFmt(l.stock)} فقط', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    ]),
+                    isThreeLine: l.discounted || l.belowCost || over,
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: l.qty > 1 ? () => setState(() => l.qty = q3(l.qty - 1)) : null),
                       InkWell(
@@ -214,18 +310,7 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
                       IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: () => setState(() => l.qty = q3(l.qty + 1))),
                       IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => setState(() => lines.removeAt(i))),
                     ]),
-                    onTap: () async {
-                      final c = TextEditingController(text: '${l.price}');
-                      final v = await showDialog<int>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('سعر الوحدة'),
-                          content: TextField(controller: c, keyboardType: TextInputType.number, autofocus: true),
-                          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(ctx, parseInt(c.text)), child: const Text('حفظ'))],
-                        ),
-                      );
-                      if (v != null && v >= 0) setState(() => l.price = v);
-                    },
+                    onTap: () => _editPrice(l),
                   );
                 },
               ),
@@ -288,7 +373,8 @@ class _NewInvoicePageState extends State<NewInvoicePage> {
 }
 
 class _ProductPicker extends StatefulWidget {
-  const _ProductPicker();
+  final AppliedDiscount? Function(Product) auto;
+  const _ProductPicker({required this.auto});
   @override
   State<_ProductPicker> createState() => _ProductPickerState();
 }
@@ -311,7 +397,11 @@ class _ProductPickerState extends State<_ProductPicker> {
                   itemBuilder: (_, i) => ListTile(
                     enabled: list[i].stock > 0,
                     title: Text(list[i].product.displayName),
-                    subtitle: Text('المتاح ${qtyFmt(list[i].stock)} • ${money(list[i].product.salePrice)}'),
+                    subtitle: Text(() {
+                      final a = widget.auto(list[i].product);
+                      final price = a == null ? money(list[i].product.salePrice) : '${money(a.netPrice)} (بدل ${money(a.listPrice)}) • ${a.campaign.name}';
+                      return 'المتاح ${qtyFmt(list[i].stock)} • $price';
+                    }()),
                     onTap: () => Navigator.pop(context, list[i].product),
                   ),
                 );
@@ -405,7 +495,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(it.productName),
-              subtitle: Text('${money(it.unitPrice)} × ${qtyFmt(it.quantity)}'),
+              subtitle: Text('${money(it.unitPrice)} × ${qtyFmt(it.quantity)}${it.listPrice > it.unitPrice ? '\nالسعر الأصلي ${money(it.listPrice)}${it.discountLabel.isEmpty ? '' : ' • ${it.discountLabel}'}' : ''}'),
               trailing: Text(money(it.lineTotal), style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
           const Divider(height: 24),

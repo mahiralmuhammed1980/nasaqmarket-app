@@ -100,6 +100,10 @@ class InvoiceItems extends Table {
   RealColumn get quantity => real()();
   IntColumn get unitPrice => integer()();
   IntColumn get unitCost => integer().withDefault(const Constant(0))();
+  /// السعر الأصلي للوحدة قبل التخفيض (0 = غير معروف/فواتير قديمة). unitPrice هو السعر بعد التخفيض.
+  IntColumn get listPrice => integer().withDefault(const Constant(0))();
+  /// اسم التخفيض المطبَّق على السطر («تخفيضات الشتاء» أو «خصم يدوي»)، أو فارغ.
+  TextColumn get discountLabel => text().withDefault(const Constant(''))();
   IntColumn get lineTotal => integer()();
 }
 
@@ -146,4 +150,22 @@ class CashClosings extends Table {
   IntColumn get countedAmount => integer()();
   IntColumn get difference => integer()();
   TextColumn get note => text().withDefault(const Constant(''))();
+}
+
+// ───────── حملات التخفيض ─────────
+
+/// حملة تخفيض. kind: percent (نسبة %) | amount (مبلغ ثابت للوحدة) | none (استثناء: بلا تخفيض).
+/// scopeType: all | category | brand | season | products (أسماء الموديلات). scopeValues: قائمة JSON.
+/// الأخص يغلب الأعم: products > brand > category > season > all (انظر lib/core/discounts.dart).
+class DiscountCampaigns extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get kind => text().withDefault(const Constant('percent'))();
+  IntColumn get value => integer().withDefault(const Constant(0))();
+  TextColumn get scopeType => text().withDefault(const Constant('all'))();
+  TextColumn get scopeValues => text().withDefault(const Constant('[]'))();
+  DateTimeColumn get startsAt => dateTime().nullable()();
+  DateTimeColumn get endsAt => dateTime().nullable()();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime()();
 }

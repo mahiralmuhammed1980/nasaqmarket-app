@@ -3649,6 +3649,30 @@ class $InvoiceItemsTable extends InvoiceItems
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _listPriceMeta = const VerificationMeta(
+    'listPrice',
+  );
+  @override
+  late final GeneratedColumn<int> listPrice = GeneratedColumn<int>(
+    'list_price',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _discountLabelMeta = const VerificationMeta(
+    'discountLabel',
+  );
+  @override
+  late final GeneratedColumn<String> discountLabel = GeneratedColumn<String>(
+    'discount_label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _lineTotalMeta = const VerificationMeta(
     'lineTotal',
   );
@@ -3669,6 +3693,8 @@ class $InvoiceItemsTable extends InvoiceItems
     quantity,
     unitPrice,
     unitCost,
+    listPrice,
+    discountLabel,
     lineTotal,
   ];
   @override
@@ -3733,6 +3759,21 @@ class $InvoiceItemsTable extends InvoiceItems
         unitCost.isAcceptableOrUnknown(data['unit_cost']!, _unitCostMeta),
       );
     }
+    if (data.containsKey('list_price')) {
+      context.handle(
+        _listPriceMeta,
+        listPrice.isAcceptableOrUnknown(data['list_price']!, _listPriceMeta),
+      );
+    }
+    if (data.containsKey('discount_label')) {
+      context.handle(
+        _discountLabelMeta,
+        discountLabel.isAcceptableOrUnknown(
+          data['discount_label']!,
+          _discountLabelMeta,
+        ),
+      );
+    }
     if (data.containsKey('line_total')) {
       context.handle(
         _lineTotalMeta,
@@ -3778,6 +3819,14 @@ class $InvoiceItemsTable extends InvoiceItems
         DriftSqlType.int,
         data['${effectivePrefix}unit_cost'],
       )!,
+      listPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}list_price'],
+      )!,
+      discountLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}discount_label'],
+      )!,
       lineTotal: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}line_total'],
@@ -3799,6 +3848,12 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
   final double quantity;
   final int unitPrice;
   final int unitCost;
+
+  /// السعر الأصلي للوحدة قبل التخفيض (0 = غير معروف/فواتير قديمة). unitPrice هو السعر بعد التخفيض.
+  final int listPrice;
+
+  /// اسم التخفيض المطبَّق على السطر («تخفيضات الشتاء» أو «خصم يدوي»)، أو فارغ.
+  final String discountLabel;
   final int lineTotal;
   const InvoiceItem({
     required this.id,
@@ -3808,6 +3863,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
     required this.quantity,
     required this.unitPrice,
     required this.unitCost,
+    required this.listPrice,
+    required this.discountLabel,
     required this.lineTotal,
   });
   @override
@@ -3822,6 +3879,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
     map['quantity'] = Variable<double>(quantity);
     map['unit_price'] = Variable<int>(unitPrice);
     map['unit_cost'] = Variable<int>(unitCost);
+    map['list_price'] = Variable<int>(listPrice);
+    map['discount_label'] = Variable<String>(discountLabel);
     map['line_total'] = Variable<int>(lineTotal);
     return map;
   }
@@ -3837,6 +3896,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
       quantity: Value(quantity),
       unitPrice: Value(unitPrice),
       unitCost: Value(unitCost),
+      listPrice: Value(listPrice),
+      discountLabel: Value(discountLabel),
       lineTotal: Value(lineTotal),
     );
   }
@@ -3854,6 +3915,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
       quantity: serializer.fromJson<double>(json['quantity']),
       unitPrice: serializer.fromJson<int>(json['unitPrice']),
       unitCost: serializer.fromJson<int>(json['unitCost']),
+      listPrice: serializer.fromJson<int>(json['listPrice']),
+      discountLabel: serializer.fromJson<String>(json['discountLabel']),
       lineTotal: serializer.fromJson<int>(json['lineTotal']),
     );
   }
@@ -3868,6 +3931,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
       'quantity': serializer.toJson<double>(quantity),
       'unitPrice': serializer.toJson<int>(unitPrice),
       'unitCost': serializer.toJson<int>(unitCost),
+      'listPrice': serializer.toJson<int>(listPrice),
+      'discountLabel': serializer.toJson<String>(discountLabel),
       'lineTotal': serializer.toJson<int>(lineTotal),
     };
   }
@@ -3880,6 +3945,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
     double? quantity,
     int? unitPrice,
     int? unitCost,
+    int? listPrice,
+    String? discountLabel,
     int? lineTotal,
   }) => InvoiceItem(
     id: id ?? this.id,
@@ -3889,6 +3956,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
     quantity: quantity ?? this.quantity,
     unitPrice: unitPrice ?? this.unitPrice,
     unitCost: unitCost ?? this.unitCost,
+    listPrice: listPrice ?? this.listPrice,
+    discountLabel: discountLabel ?? this.discountLabel,
     lineTotal: lineTotal ?? this.lineTotal,
   );
   InvoiceItem copyWithCompanion(InvoiceItemsCompanion data) {
@@ -3902,6 +3971,10 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
       unitPrice: data.unitPrice.present ? data.unitPrice.value : this.unitPrice,
       unitCost: data.unitCost.present ? data.unitCost.value : this.unitCost,
+      listPrice: data.listPrice.present ? data.listPrice.value : this.listPrice,
+      discountLabel: data.discountLabel.present
+          ? data.discountLabel.value
+          : this.discountLabel,
       lineTotal: data.lineTotal.present ? data.lineTotal.value : this.lineTotal,
     );
   }
@@ -3916,6 +3989,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
           ..write('quantity: $quantity, ')
           ..write('unitPrice: $unitPrice, ')
           ..write('unitCost: $unitCost, ')
+          ..write('listPrice: $listPrice, ')
+          ..write('discountLabel: $discountLabel, ')
           ..write('lineTotal: $lineTotal')
           ..write(')'))
         .toString();
@@ -3930,6 +4005,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
     quantity,
     unitPrice,
     unitCost,
+    listPrice,
+    discountLabel,
     lineTotal,
   );
   @override
@@ -3943,6 +4020,8 @@ class InvoiceItem extends DataClass implements Insertable<InvoiceItem> {
           other.quantity == this.quantity &&
           other.unitPrice == this.unitPrice &&
           other.unitCost == this.unitCost &&
+          other.listPrice == this.listPrice &&
+          other.discountLabel == this.discountLabel &&
           other.lineTotal == this.lineTotal);
 }
 
@@ -3954,6 +4033,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
   final Value<double> quantity;
   final Value<int> unitPrice;
   final Value<int> unitCost;
+  final Value<int> listPrice;
+  final Value<String> discountLabel;
   final Value<int> lineTotal;
   const InvoiceItemsCompanion({
     this.id = const Value.absent(),
@@ -3963,6 +4044,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
     this.quantity = const Value.absent(),
     this.unitPrice = const Value.absent(),
     this.unitCost = const Value.absent(),
+    this.listPrice = const Value.absent(),
+    this.discountLabel = const Value.absent(),
     this.lineTotal = const Value.absent(),
   });
   InvoiceItemsCompanion.insert({
@@ -3973,6 +4056,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
     required double quantity,
     required int unitPrice,
     this.unitCost = const Value.absent(),
+    this.listPrice = const Value.absent(),
+    this.discountLabel = const Value.absent(),
     required int lineTotal,
   }) : invoiceId = Value(invoiceId),
        productName = Value(productName),
@@ -3987,6 +4072,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
     Expression<double>? quantity,
     Expression<int>? unitPrice,
     Expression<int>? unitCost,
+    Expression<int>? listPrice,
+    Expression<String>? discountLabel,
     Expression<int>? lineTotal,
   }) {
     return RawValuesInsertable({
@@ -3997,6 +4084,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
       if (quantity != null) 'quantity': quantity,
       if (unitPrice != null) 'unit_price': unitPrice,
       if (unitCost != null) 'unit_cost': unitCost,
+      if (listPrice != null) 'list_price': listPrice,
+      if (discountLabel != null) 'discount_label': discountLabel,
       if (lineTotal != null) 'line_total': lineTotal,
     });
   }
@@ -4009,6 +4098,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
     Value<double>? quantity,
     Value<int>? unitPrice,
     Value<int>? unitCost,
+    Value<int>? listPrice,
+    Value<String>? discountLabel,
     Value<int>? lineTotal,
   }) {
     return InvoiceItemsCompanion(
@@ -4019,6 +4110,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
       quantity: quantity ?? this.quantity,
       unitPrice: unitPrice ?? this.unitPrice,
       unitCost: unitCost ?? this.unitCost,
+      listPrice: listPrice ?? this.listPrice,
+      discountLabel: discountLabel ?? this.discountLabel,
       lineTotal: lineTotal ?? this.lineTotal,
     );
   }
@@ -4047,6 +4140,12 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
     if (unitCost.present) {
       map['unit_cost'] = Variable<int>(unitCost.value);
     }
+    if (listPrice.present) {
+      map['list_price'] = Variable<int>(listPrice.value);
+    }
+    if (discountLabel.present) {
+      map['discount_label'] = Variable<String>(discountLabel.value);
+    }
     if (lineTotal.present) {
       map['line_total'] = Variable<int>(lineTotal.value);
     }
@@ -4063,6 +4162,8 @@ class InvoiceItemsCompanion extends UpdateCompanion<InvoiceItem> {
           ..write('quantity: $quantity, ')
           ..write('unitPrice: $unitPrice, ')
           ..write('unitCost: $unitCost, ')
+          ..write('listPrice: $listPrice, ')
+          ..write('discountLabel: $discountLabel, ')
           ..write('lineTotal: $lineTotal')
           ..write(')'))
         .toString();
@@ -5595,6 +5696,595 @@ class CashClosingsCompanion extends UpdateCompanion<CashClosing> {
   }
 }
 
+class $DiscountCampaignsTable extends DiscountCampaigns
+    with TableInfo<$DiscountCampaignsTable, DiscountCampaign> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DiscountCampaignsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('percent'),
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<int> value = GeneratedColumn<int>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _scopeTypeMeta = const VerificationMeta(
+    'scopeType',
+  );
+  @override
+  late final GeneratedColumn<String> scopeType = GeneratedColumn<String>(
+    'scope_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('all'),
+  );
+  static const VerificationMeta _scopeValuesMeta = const VerificationMeta(
+    'scopeValues',
+  );
+  @override
+  late final GeneratedColumn<String> scopeValues = GeneratedColumn<String>(
+    'scope_values',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _startsAtMeta = const VerificationMeta(
+    'startsAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startsAt = GeneratedColumn<DateTime>(
+    'starts_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endsAtMeta = const VerificationMeta('endsAt');
+  @override
+  late final GeneratedColumn<DateTime> endsAt = GeneratedColumn<DateTime>(
+    'ends_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
+  @override
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    kind,
+    value,
+    scopeType,
+    scopeValues,
+    startsAt,
+    endsAt,
+    active,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'discount_campaigns';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DiscountCampaign> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    }
+    if (data.containsKey('scope_type')) {
+      context.handle(
+        _scopeTypeMeta,
+        scopeType.isAcceptableOrUnknown(data['scope_type']!, _scopeTypeMeta),
+      );
+    }
+    if (data.containsKey('scope_values')) {
+      context.handle(
+        _scopeValuesMeta,
+        scopeValues.isAcceptableOrUnknown(
+          data['scope_values']!,
+          _scopeValuesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('starts_at')) {
+      context.handle(
+        _startsAtMeta,
+        startsAt.isAcceptableOrUnknown(data['starts_at']!, _startsAtMeta),
+      );
+    }
+    if (data.containsKey('ends_at')) {
+      context.handle(
+        _endsAtMeta,
+        endsAt.isAcceptableOrUnknown(data['ends_at']!, _endsAtMeta),
+      );
+    }
+    if (data.containsKey('active')) {
+      context.handle(
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DiscountCampaign map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DiscountCampaign(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}value'],
+      )!,
+      scopeType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope_type'],
+      )!,
+      scopeValues: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope_values'],
+      )!,
+      startsAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}starts_at'],
+      ),
+      endsAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ends_at'],
+      ),
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DiscountCampaignsTable createAlias(String alias) {
+    return $DiscountCampaignsTable(attachedDatabase, alias);
+  }
+}
+
+class DiscountCampaign extends DataClass
+    implements Insertable<DiscountCampaign> {
+  final int id;
+  final String name;
+  final String kind;
+  final int value;
+  final String scopeType;
+  final String scopeValues;
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+  final bool active;
+  final DateTime createdAt;
+  const DiscountCampaign({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.value,
+    required this.scopeType,
+    required this.scopeValues,
+    this.startsAt,
+    this.endsAt,
+    required this.active,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['kind'] = Variable<String>(kind);
+    map['value'] = Variable<int>(value);
+    map['scope_type'] = Variable<String>(scopeType);
+    map['scope_values'] = Variable<String>(scopeValues);
+    if (!nullToAbsent || startsAt != null) {
+      map['starts_at'] = Variable<DateTime>(startsAt);
+    }
+    if (!nullToAbsent || endsAt != null) {
+      map['ends_at'] = Variable<DateTime>(endsAt);
+    }
+    map['active'] = Variable<bool>(active);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  DiscountCampaignsCompanion toCompanion(bool nullToAbsent) {
+    return DiscountCampaignsCompanion(
+      id: Value(id),
+      name: Value(name),
+      kind: Value(kind),
+      value: Value(value),
+      scopeType: Value(scopeType),
+      scopeValues: Value(scopeValues),
+      startsAt: startsAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startsAt),
+      endsAt: endsAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endsAt),
+      active: Value(active),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory DiscountCampaign.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DiscountCampaign(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      kind: serializer.fromJson<String>(json['kind']),
+      value: serializer.fromJson<int>(json['value']),
+      scopeType: serializer.fromJson<String>(json['scopeType']),
+      scopeValues: serializer.fromJson<String>(json['scopeValues']),
+      startsAt: serializer.fromJson<DateTime?>(json['startsAt']),
+      endsAt: serializer.fromJson<DateTime?>(json['endsAt']),
+      active: serializer.fromJson<bool>(json['active']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'kind': serializer.toJson<String>(kind),
+      'value': serializer.toJson<int>(value),
+      'scopeType': serializer.toJson<String>(scopeType),
+      'scopeValues': serializer.toJson<String>(scopeValues),
+      'startsAt': serializer.toJson<DateTime?>(startsAt),
+      'endsAt': serializer.toJson<DateTime?>(endsAt),
+      'active': serializer.toJson<bool>(active),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  DiscountCampaign copyWith({
+    int? id,
+    String? name,
+    String? kind,
+    int? value,
+    String? scopeType,
+    String? scopeValues,
+    Value<DateTime?> startsAt = const Value.absent(),
+    Value<DateTime?> endsAt = const Value.absent(),
+    bool? active,
+    DateTime? createdAt,
+  }) => DiscountCampaign(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    value: value ?? this.value,
+    scopeType: scopeType ?? this.scopeType,
+    scopeValues: scopeValues ?? this.scopeValues,
+    startsAt: startsAt.present ? startsAt.value : this.startsAt,
+    endsAt: endsAt.present ? endsAt.value : this.endsAt,
+    active: active ?? this.active,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  DiscountCampaign copyWithCompanion(DiscountCampaignsCompanion data) {
+    return DiscountCampaign(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      value: data.value.present ? data.value.value : this.value,
+      scopeType: data.scopeType.present ? data.scopeType.value : this.scopeType,
+      scopeValues: data.scopeValues.present
+          ? data.scopeValues.value
+          : this.scopeValues,
+      startsAt: data.startsAt.present ? data.startsAt.value : this.startsAt,
+      endsAt: data.endsAt.present ? data.endsAt.value : this.endsAt,
+      active: data.active.present ? data.active.value : this.active,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DiscountCampaign(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('value: $value, ')
+          ..write('scopeType: $scopeType, ')
+          ..write('scopeValues: $scopeValues, ')
+          ..write('startsAt: $startsAt, ')
+          ..write('endsAt: $endsAt, ')
+          ..write('active: $active, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    kind,
+    value,
+    scopeType,
+    scopeValues,
+    startsAt,
+    endsAt,
+    active,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DiscountCampaign &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.kind == this.kind &&
+          other.value == this.value &&
+          other.scopeType == this.scopeType &&
+          other.scopeValues == this.scopeValues &&
+          other.startsAt == this.startsAt &&
+          other.endsAt == this.endsAt &&
+          other.active == this.active &&
+          other.createdAt == this.createdAt);
+}
+
+class DiscountCampaignsCompanion extends UpdateCompanion<DiscountCampaign> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String> kind;
+  final Value<int> value;
+  final Value<String> scopeType;
+  final Value<String> scopeValues;
+  final Value<DateTime?> startsAt;
+  final Value<DateTime?> endsAt;
+  final Value<bool> active;
+  final Value<DateTime> createdAt;
+  const DiscountCampaignsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.value = const Value.absent(),
+    this.scopeType = const Value.absent(),
+    this.scopeValues = const Value.absent(),
+    this.startsAt = const Value.absent(),
+    this.endsAt = const Value.absent(),
+    this.active = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  DiscountCampaignsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.kind = const Value.absent(),
+    this.value = const Value.absent(),
+    this.scopeType = const Value.absent(),
+    this.scopeValues = const Value.absent(),
+    this.startsAt = const Value.absent(),
+    this.endsAt = const Value.absent(),
+    this.active = const Value.absent(),
+    required DateTime createdAt,
+  }) : name = Value(name),
+       createdAt = Value(createdAt);
+  static Insertable<DiscountCampaign> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? kind,
+    Expression<int>? value,
+    Expression<String>? scopeType,
+    Expression<String>? scopeValues,
+    Expression<DateTime>? startsAt,
+    Expression<DateTime>? endsAt,
+    Expression<bool>? active,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (kind != null) 'kind': kind,
+      if (value != null) 'value': value,
+      if (scopeType != null) 'scope_type': scopeType,
+      if (scopeValues != null) 'scope_values': scopeValues,
+      if (startsAt != null) 'starts_at': startsAt,
+      if (endsAt != null) 'ends_at': endsAt,
+      if (active != null) 'active': active,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  DiscountCampaignsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String>? kind,
+    Value<int>? value,
+    Value<String>? scopeType,
+    Value<String>? scopeValues,
+    Value<DateTime?>? startsAt,
+    Value<DateTime?>? endsAt,
+    Value<bool>? active,
+    Value<DateTime>? createdAt,
+  }) {
+    return DiscountCampaignsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      value: value ?? this.value,
+      scopeType: scopeType ?? this.scopeType,
+      scopeValues: scopeValues ?? this.scopeValues,
+      startsAt: startsAt ?? this.startsAt,
+      endsAt: endsAt ?? this.endsAt,
+      active: active ?? this.active,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<int>(value.value);
+    }
+    if (scopeType.present) {
+      map['scope_type'] = Variable<String>(scopeType.value);
+    }
+    if (scopeValues.present) {
+      map['scope_values'] = Variable<String>(scopeValues.value);
+    }
+    if (startsAt.present) {
+      map['starts_at'] = Variable<DateTime>(startsAt.value);
+    }
+    if (endsAt.present) {
+      map['ends_at'] = Variable<DateTime>(endsAt.value);
+    }
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DiscountCampaignsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('value: $value, ')
+          ..write('scopeType: $scopeType, ')
+          ..write('scopeValues: $scopeValues, ')
+          ..write('startsAt: $startsAt, ')
+          ..write('endsAt: $endsAt, ')
+          ..write('active: $active, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5611,6 +6301,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $CashEntriesTable cashEntries = $CashEntriesTable(this);
   late final $CashClosingsTable cashClosings = $CashClosingsTable(this);
+  late final $DiscountCampaignsTable discountCampaigns =
+      $DiscountCampaignsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5627,6 +6319,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     appSettings,
     cashEntries,
     cashClosings,
+    discountCampaigns,
   ];
 }
 
@@ -9018,6 +9711,8 @@ typedef $$InvoiceItemsTableCreateCompanionBuilder =
       required double quantity,
       required int unitPrice,
       Value<int> unitCost,
+      Value<int> listPrice,
+      Value<String> discountLabel,
       required int lineTotal,
     });
 typedef $$InvoiceItemsTableUpdateCompanionBuilder =
@@ -9029,6 +9724,8 @@ typedef $$InvoiceItemsTableUpdateCompanionBuilder =
       Value<double> quantity,
       Value<int> unitPrice,
       Value<int> unitCost,
+      Value<int> listPrice,
+      Value<String> discountLabel,
       Value<int> lineTotal,
     });
 
@@ -9123,6 +9820,16 @@ class $$InvoiceItemsTableFilterComposer
 
   ColumnFilters<int> get unitCost => $composableBuilder(
     column: $table.unitCost,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get listPrice => $composableBuilder(
+    column: $table.listPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get discountLabel => $composableBuilder(
+    column: $table.discountLabel,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9237,6 +9944,16 @@ class $$InvoiceItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get listPrice => $composableBuilder(
+    column: $table.listPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get discountLabel => $composableBuilder(
+    column: $table.discountLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get lineTotal => $composableBuilder(
     column: $table.lineTotal,
     builder: (column) => ColumnOrderings(column),
@@ -9314,6 +10031,14 @@ class $$InvoiceItemsTableAnnotationComposer
 
   GeneratedColumn<int> get unitCost =>
       $composableBuilder(column: $table.unitCost, builder: (column) => column);
+
+  GeneratedColumn<int> get listPrice =>
+      $composableBuilder(column: $table.listPrice, builder: (column) => column);
+
+  GeneratedColumn<String> get discountLabel => $composableBuilder(
+    column: $table.discountLabel,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get lineTotal =>
       $composableBuilder(column: $table.lineTotal, builder: (column) => column);
@@ -9430,6 +10155,8 @@ class $$InvoiceItemsTableTableManager
                 Value<double> quantity = const Value.absent(),
                 Value<int> unitPrice = const Value.absent(),
                 Value<int> unitCost = const Value.absent(),
+                Value<int> listPrice = const Value.absent(),
+                Value<String> discountLabel = const Value.absent(),
                 Value<int> lineTotal = const Value.absent(),
               }) => InvoiceItemsCompanion(
                 id: id,
@@ -9439,6 +10166,8 @@ class $$InvoiceItemsTableTableManager
                 quantity: quantity,
                 unitPrice: unitPrice,
                 unitCost: unitCost,
+                listPrice: listPrice,
+                discountLabel: discountLabel,
                 lineTotal: lineTotal,
               ),
           createCompanionCallback:
@@ -9450,6 +10179,8 @@ class $$InvoiceItemsTableTableManager
                 required double quantity,
                 required int unitPrice,
                 Value<int> unitCost = const Value.absent(),
+                Value<int> listPrice = const Value.absent(),
+                Value<String> discountLabel = const Value.absent(),
                 required int lineTotal,
               }) => InvoiceItemsCompanion.insert(
                 id: id,
@@ -9459,6 +10190,8 @@ class $$InvoiceItemsTableTableManager
                 quantity: quantity,
                 unitPrice: unitPrice,
                 unitCost: unitCost,
+                listPrice: listPrice,
+                discountLabel: discountLabel,
                 lineTotal: lineTotal,
               ),
           withReferenceMapper: (p0) => p0
@@ -10739,6 +11472,319 @@ typedef $$CashClosingsTableProcessedTableManager =
       CashClosing,
       PrefetchHooks Function()
     >;
+typedef $$DiscountCampaignsTableCreateCompanionBuilder =
+    DiscountCampaignsCompanion Function({
+      Value<int> id,
+      required String name,
+      Value<String> kind,
+      Value<int> value,
+      Value<String> scopeType,
+      Value<String> scopeValues,
+      Value<DateTime?> startsAt,
+      Value<DateTime?> endsAt,
+      Value<bool> active,
+      required DateTime createdAt,
+    });
+typedef $$DiscountCampaignsTableUpdateCompanionBuilder =
+    DiscountCampaignsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<String> kind,
+      Value<int> value,
+      Value<String> scopeType,
+      Value<String> scopeValues,
+      Value<DateTime?> startsAt,
+      Value<DateTime?> endsAt,
+      Value<bool> active,
+      Value<DateTime> createdAt,
+    });
+
+class $$DiscountCampaignsTableFilterComposer
+    extends Composer<_$AppDatabase, $DiscountCampaignsTable> {
+  $$DiscountCampaignsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scopeType => $composableBuilder(
+    column: $table.scopeType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scopeValues => $composableBuilder(
+    column: $table.scopeValues,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startsAt => $composableBuilder(
+    column: $table.startsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endsAt => $composableBuilder(
+    column: $table.endsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DiscountCampaignsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DiscountCampaignsTable> {
+  $$DiscountCampaignsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scopeType => $composableBuilder(
+    column: $table.scopeType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scopeValues => $composableBuilder(
+    column: $table.scopeValues,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startsAt => $composableBuilder(
+    column: $table.startsAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endsAt => $composableBuilder(
+    column: $table.endsAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DiscountCampaignsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DiscountCampaignsTable> {
+  $$DiscountCampaignsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+
+  GeneratedColumn<String> get scopeType =>
+      $composableBuilder(column: $table.scopeType, builder: (column) => column);
+
+  GeneratedColumn<String> get scopeValues => $composableBuilder(
+    column: $table.scopeValues,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startsAt =>
+      $composableBuilder(column: $table.startsAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endsAt =>
+      $composableBuilder(column: $table.endsAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$DiscountCampaignsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DiscountCampaignsTable,
+          DiscountCampaign,
+          $$DiscountCampaignsTableFilterComposer,
+          $$DiscountCampaignsTableOrderingComposer,
+          $$DiscountCampaignsTableAnnotationComposer,
+          $$DiscountCampaignsTableCreateCompanionBuilder,
+          $$DiscountCampaignsTableUpdateCompanionBuilder,
+          (
+            DiscountCampaign,
+            BaseReferences<
+              _$AppDatabase,
+              $DiscountCampaignsTable,
+              DiscountCampaign
+            >,
+          ),
+          DiscountCampaign,
+          PrefetchHooks Function()
+        > {
+  $$DiscountCampaignsTableTableManager(
+    _$AppDatabase db,
+    $DiscountCampaignsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DiscountCampaignsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DiscountCampaignsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DiscountCampaignsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> value = const Value.absent(),
+                Value<String> scopeType = const Value.absent(),
+                Value<String> scopeValues = const Value.absent(),
+                Value<DateTime?> startsAt = const Value.absent(),
+                Value<DateTime?> endsAt = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => DiscountCampaignsCompanion(
+                id: id,
+                name: name,
+                kind: kind,
+                value: value,
+                scopeType: scopeType,
+                scopeValues: scopeValues,
+                startsAt: startsAt,
+                endsAt: endsAt,
+                active: active,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<String> kind = const Value.absent(),
+                Value<int> value = const Value.absent(),
+                Value<String> scopeType = const Value.absent(),
+                Value<String> scopeValues = const Value.absent(),
+                Value<DateTime?> startsAt = const Value.absent(),
+                Value<DateTime?> endsAt = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                required DateTime createdAt,
+              }) => DiscountCampaignsCompanion.insert(
+                id: id,
+                name: name,
+                kind: kind,
+                value: value,
+                scopeType: scopeType,
+                scopeValues: scopeValues,
+                startsAt: startsAt,
+                endsAt: endsAt,
+                active: active,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DiscountCampaignsTable, DiscountCampaign>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DiscountCampaignsTable,
+                    DiscountCampaign
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DiscountCampaignsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DiscountCampaignsTable,
+      DiscountCampaign,
+      $$DiscountCampaignsTableFilterComposer,
+      $$DiscountCampaignsTableOrderingComposer,
+      $$DiscountCampaignsTableAnnotationComposer,
+      $$DiscountCampaignsTableCreateCompanionBuilder,
+      $$DiscountCampaignsTableUpdateCompanionBuilder,
+      (
+        DiscountCampaign,
+        BaseReferences<
+          _$AppDatabase,
+          $DiscountCampaignsTable,
+          DiscountCampaign
+        >,
+      ),
+      DiscountCampaign,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10765,4 +11811,6 @@ class $AppDatabaseManager {
       $$CashEntriesTableTableManager(_db, _db.cashEntries);
   $$CashClosingsTableTableManager get cashClosings =>
       $$CashClosingsTableTableManager(_db, _db.cashClosings);
+  $$DiscountCampaignsTableTableManager get discountCampaigns =>
+      $$DiscountCampaignsTableTableManager(_db, _db.discountCampaigns);
 }
