@@ -313,6 +313,8 @@ void main() {
     expect(find.text('معطف'), findsOneWidget);
     // تصفية بالموسم
     await t.dragUntilVisible(find.text('كل المواسم'), find.byType(ListView).first, const Offset(300, 0));
+    await t.ensureVisible(find.text('كل المواسم')); // إظهار كامل الشريحة قبل النقر (لا على حافة الشاشة)
+    await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('كل المواسم'));
     await settle(t);
     await t.tap(find.text('شتوي'));
